@@ -10,7 +10,7 @@ const EmptyChatState = () => {
 
   return (
     <div className="h-full flex flex-col items-center justify-center p-8 bg-gradient-to-b from-slate-50 to-indigo-50/30 text-center select-none">
-      <div className="max-w-md w-full">
+      <div className=" w-full">
         {/* Animated Brand Icon */}
         <div className="relative inline-flex mb-6">
           <div className="w-20 h-20 bg-indigo-600 rounded-3xl flex items-center justify-center shadow-xl shadow-indigo-300/40 text-white transform -rotate-3 hover:rotate-0 transition-transform">

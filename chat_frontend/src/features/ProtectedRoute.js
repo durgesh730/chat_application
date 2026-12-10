@@ -27,19 +27,14 @@ const ProtectedRoute = ({ children }) => {
     <div className="h-screen w-screen overflow-hidden bg-slate-100 flex">
       {/* Sidebar: always visible on desktop (md:flex), hidden on mobile when chat is active */}
       <aside
-        className={`h-full shrink-0 ${
-          receiver ? 'hidden md:flex' : 'flex w-full md:w-auto'
-        }`}
+        className={`h-full shrink-0 ${receiver ? 'hidden md:flex' : 'flex w-full md:w-auto'
+          }`}
       >
         <SideDrawer />
       </aside>
 
       {/* Main chat or empty state container */}
-      <main
-        className={`h-full flex-1 min-w-0 overflow-hidden ${
-          !receiver ? 'hidden md:flex' : 'flex flex-col'
-        }`}
-      >
+      <main className={`h-full flex-1 min-w-0 overflow-hidden flex flex-col`}>
         {receiver ? children : <EmptyChatState />}
       </main>
     </div>
