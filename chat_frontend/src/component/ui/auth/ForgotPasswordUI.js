@@ -1,64 +1,65 @@
-import React from 'react'
-import { Link } from "react-router-dom"
+import React from 'react';
+import { Link } from 'react-router-dom';
 import { CircularProgress } from '@mui/material';
-import img from "../../../assets/images/Forgotpassword.png"
+import MailOutlineIcon from '@mui/icons-material/MailOutline';
+import ArrowBackRoundedIcon from '@mui/icons-material/ArrowBackRounded';
+import ArrowForwardRoundedIcon from '@mui/icons-material/ArrowForwardRounded';
+import AuthShell, { AuthInput } from './AuthShell';
 
-const ForgotPasswordUI = ({
-    forgotPassword,
-    email,
-    setEmail,
-    isLoading
-}) => {
-    return (
-        <div className="flex min-h-screen">
-            <div className="w-full md:w-1/2 p-10 pt-32 bg-white">
-                <div className="max-w-md mx-auto">
-                    <h1 className="text-4xl font-bold mb-6 text-black">Forgot Password.</h1>
-                    <p className="mb-6 text-gray-500">
-                        Forgot Password with your data that you entered during your registration
-                    </p>
-                    <form>
-                        <div className="mb-4">
-                            <label className="block text-gray-700">
-                                Email address
-                            </label>
-                            <input
-                                type="email"
-                                placeholder="name@example.com"
-                                className="w-full p-2 border border-gray-300 rounded mt-2"
-                                value={email}
-                                name='email'
-                                onChange={(e) => setEmail(e.target.value)}
-                            />
-                        </div>
+const ForgotPasswordUI = ({ forgotPassword, email, setEmail, isLoading }) => {
+  return (
+    <AuthShell
+      title="Forgot password?"
+      subtitle="Enter the email tied to your account and we'll send you a reset link."
+      showcaseBadge="Account Recovery"
+      showcaseHeading="Get back into your account safely."
+      showcaseSubtext="We'll email a secure one-time password reset link so you never lose your conversations."
+      footer={
+        <Link
+          to="/login"
+          className="inline-flex items-center gap-1.5 font-semibold text-sky-400 hover:text-sky-300 hover:underline transition-colors"
+        >
+          <ArrowBackRoundedIcon sx={{ fontSize: 16 }} />
+          <span>Back to Sign in</span>
+        </Link>
+      }
+    >
+      <form onSubmit={forgotPassword} className="space-y-5">
+        <AuthInput
+          id="forgot-email"
+          name="email"
+          type="email"
+          label="Email Address"
+          placeholder="name@example.com"
+          autoComplete="email"
+          value={email}
+          onChange={(e) => setEmail(e.target.value)}
+          icon={<MailOutlineIcon sx={{ fontSize: 19 }} />}
+        />
 
-                        <div className="text-right mb-4">
-                            <Link to="/login" className="text-[--active-purple-color] hover:underline">
-                                Login?
-                            </Link>
-                        </div>
-                        <button onClick={(e) => forgotPassword(e)} className="w-full bg-[--active-purple-color] text-white p-3 rounded-full">
-                            {isLoading && <CircularProgress color='white' size={12} />}
-                            Submit
-                        </button>
-                    </form>
-                </div>
-            </div>
+        <button
+          type="submit"
+          disabled={isLoading}
+          className="group relative flex w-full items-center justify-center gap-2 rounded-2xl bg-gradient-to-r from-indigo-500 via-purple-500 to-pink-500 px-5 py-3.5 text-sm font-bold text-white shadow-lg shadow-purple-500/30 transition-all duration-200 hover:shadow-xl hover:shadow-pink-500/35 hover:-translate-y-0.5 active:translate-y-0 disabled:opacity-70 disabled:cursor-not-allowed"
+        >
+          {isLoading ? (
+            <>
+              <CircularProgress size={16} sx={{ color: 'white' }} />
+              <span>Sending reset link...</span>
+            </>
+          ) : (
+            <>
+              <span>Send Reset Link</span>
+              <ArrowForwardRoundedIcon
+                sx={{ fontSize: 18 }}
+                className="transition-transform duration-200 group-hover:translate-x-1"
+              />
+            </>
+          )}
+        </button>
+      </form>
+    </AuthShell>
+  );
+};
 
-            {/* Right Side - Illustration */}
-            <div className="hidden md:flex md:w-1/2 bg-purple-50 justify-center items-center">
-                <div className="text-center">
-                    <h2 className="text-4xl font-bold text-[--active-purple-color]">Welcome back</h2>
-                    <p className="text-gray-600 mt-4">Nice to see you again</p>
-                    <img
-                        src={img}
-                        alt="Welcome illustration"
-                        className="mt-6 w-[60%] mx-auto"
-                    />
-                </div>
-            </div>
-        </div>
-    )
-}
-
-export default ForgotPasswordUI
+export default ForgotPasswordUI;

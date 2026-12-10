@@ -59,7 +59,7 @@ const Message = ({
   return (
     <div
       className={`group relative flex items-end mb-3 px-2 ${
-        isSender ? 'justify-end' : 'justify-start'
+        isSender ? 'justify-end animate-msg-right' : 'justify-start animate-msg-left'
       }`}
       onMouseEnter={() => setShowActions(true)}
       onMouseLeave={() => setShowActions(false)}
@@ -67,9 +67,12 @@ const Message = ({
       {/* Receiver Avatar */}
       {!isSender && (
         <img
-          src={avatar || `https://ui-avatars.com/api/?background=random&size=128&rounded=true&name=${encodeURIComponent(displayHandle)}`}
+          src={
+            avatar ||
+            `https://ui-avatars.com/api/?background=6366f1&color=fff&size=128&rounded=true&name=${encodeURIComponent(displayHandle)}`
+          }
           alt={displayHandle}
-          className="w-8 h-8 rounded-full mr-2 mb-1 object-cover shadow-sm ring-1 ring-gray-200"
+          className="w-8 h-8 rounded-full mr-2.5 mb-1 object-cover shadow-md ring-1 ring-white/20"
         />
       )}
 
@@ -79,21 +82,23 @@ const Message = ({
           isSender ? 'items-end' : 'items-start'
         }`}
       >
-        {/* Floating Quick Action Bar (on hover/focus) */}
+        {/* Floating Dark Glass Quick Action Bar */}
         <div
-          className={`absolute -top-9 z-20 transition-opacity duration-200 flex items-center bg-white/95 backdrop-blur-md border border-gray-200 shadow-md rounded-full px-2 py-0.5 space-x-1 ${
-            showActions ? 'opacity-100 pointer-events-auto' : 'opacity-0 pointer-events-none'
+          className={`absolute -top-10 z-20 transition-all duration-200 flex items-center bg-slate-900/90 backdrop-blur-xl border border-white/15 shadow-xl shadow-black/40 rounded-full px-2 py-1 space-x-1 ${
+            showActions
+              ? 'opacity-100 translate-y-0 pointer-events-auto'
+              : 'opacity-0 translate-y-1 pointer-events-none'
           } ${isSender ? 'right-0' : 'left-0'}`}
         >
           {/* Quick Reaction Emojis */}
-          <div className="flex items-center space-x-0.5 border-r border-gray-200 pr-1 mr-1">
+          <div className="flex items-center space-x-0.5 border-r border-white/15 pr-1.5 mr-0.5">
             {QUICK_REACTIONS.slice(0, 4).map((emoji) => (
               <button
                 key={emoji}
                 type="button"
                 onClick={() => onReact && onReact(_id, emoji)}
                 className={`text-sm p-1 rounded-full hover:scale-125 transition-transform ${
-                  hasUserReacted(emoji) ? 'bg-indigo-100' : 'hover:bg-gray-100'
+                  hasUserReacted(emoji) ? 'bg-white/20' : 'hover:bg-white/10'
                 }`}
               >
                 {emoji}
@@ -101,36 +106,33 @@ const Message = ({
             ))}
           </div>
 
-          {/* Reply */}
           <Tooltip title="Reply" arrow>
             <button
               type="button"
               onClick={() => onReply && onReply(msg)}
-              className="p-1 text-gray-500 hover:text-indigo-600 rounded-full hover:bg-gray-100 transition-colors"
+              className="p-1 text-white/70 hover:text-sky-300 rounded-full hover:bg-white/10 transition-colors"
             >
               <ReplyIcon sx={{ fontSize: 16 }} />
             </button>
           </Tooltip>
 
-          {/* Copy Text */}
           {message && !deletedForEveryone && (
             <Tooltip title={copied ? 'Copied!' : 'Copy'} arrow>
               <button
                 type="button"
                 onClick={handleCopy}
-                className="p-1 text-gray-500 hover:text-indigo-600 rounded-full hover:bg-gray-100 transition-colors"
+                className="p-1 text-white/70 hover:text-sky-300 rounded-full hover:bg-white/10 transition-colors"
               >
                 <ContentCopyIcon sx={{ fontSize: 15 }} />
               </button>
             </Tooltip>
           )}
 
-          {/* Delete Message */}
           <Tooltip title="Delete" arrow>
             <button
               type="button"
               onClick={() => onDelete && onDelete(msg)}
-              className="p-1 text-gray-500 hover:text-red-600 rounded-full hover:bg-red-50 transition-colors"
+              className="p-1 text-white/70 hover:text-rose-400 rounded-full hover:bg-rose-500/20 transition-colors"
             >
               <DeleteOutlineIcon sx={{ fontSize: 16 }} />
             </button>
@@ -139,25 +141,29 @@ const Message = ({
 
         {/* Message Bubble Container */}
         <div
-          className={`relative px-4 py-2.5 rounded-2xl shadow-sm transition-all duration-150 ${
+          className={`relative px-4 py-2.5 rounded-2xl transition-all duration-150 ${
             isSender
-              ? 'bg-gradient-to-br from-indigo-600 to-violet-600 text-white rounded-br-xs'
-              : 'bg-white text-gray-800 border border-gray-100/90 rounded-bl-xs'
-          } ${deletedForEveryone ? 'italic opacity-70 bg-gray-100 text-gray-500 border border-gray-200' : ''}`}
+              ? 'bg-gradient-to-r from-indigo-500 via-purple-500 to-pink-500 text-white rounded-br-sm shadow-lg shadow-purple-500/25'
+              : 'bg-white/[0.11] backdrop-blur-md text-white/95 border border-white/10 rounded-bl-sm shadow-md shadow-black/15'
+          } ${
+            deletedForEveryone
+              ? 'italic opacity-70 !bg-white/[0.05] !text-white/50 border !border-white/10 !shadow-none'
+              : ''
+          }`}
         >
           {/* Quoted Reply Preview */}
           {replyTo && replyTo.message && (
             <div
-              className={`mb-2 p-2 rounded-lg text-xs border-l-4 ${
+              className={`mb-2 p-2.5 rounded-xl text-xs border-l-4 ${
                 isSender
-                  ? 'bg-indigo-700/50 border-white/80 text-indigo-100'
-                  : 'bg-indigo-50/80 border-indigo-500 text-gray-700'
+                  ? 'bg-black/20 border-white/80 text-white/90'
+                  : 'bg-black/25 border-pink-400 text-white/85'
               }`}
             >
-              <span className="font-semibold block truncate">
+              <span className="font-bold block truncate">
                 {replyTo.senderName || 'Original Message'}
               </span>
-              <p className="line-clamp-2 opacity-90">{replyTo.message}</p>
+              <p className="line-clamp-2 opacity-85">{replyTo.message}</p>
             </div>
           )}
 
@@ -167,7 +173,7 @@ const Message = ({
               <img
                 src={fileUrl}
                 alt="Shared attachment"
-                className="max-h-64 sm:max-h-80 w-full object-cover rounded-xl cursor-pointer hover:opacity-95 transition-opacity"
+                className="max-h-64 sm:max-h-80 w-full object-cover rounded-xl cursor-pointer hover:opacity-95 hover:scale-[1.01] transition-all duration-200"
                 onClick={() => onImageClick && onImageClick(fileUrl)}
                 loading="lazy"
               />
@@ -190,23 +196,19 @@ const Message = ({
           {/* Timestamp and Status Checkmarks */}
           <div
             className={`flex items-center justify-end space-x-1 mt-1 text-[10px] sm:text-[11px] ${
-              isSender ? 'text-indigo-200' : 'text-gray-400'
+              isSender ? 'text-white/75' : 'text-white/45'
             }`}
           >
             <span>{time}</span>
 
-            {/* Read Receipts for Sender */}
             {isSender && !deletedForEveryone && (
               <span className="flex items-center ml-0.5">
                 {status === 'read' ? (
-                  <DoneAllIcon
-                    sx={{ fontSize: 14 }}
-                    className="text-cyan-300 font-bold"
-                  />
+                  <DoneAllIcon sx={{ fontSize: 14 }} className="text-sky-300 font-bold" />
                 ) : status === 'delivered' ? (
-                  <DoneAllIcon sx={{ fontSize: 14 }} className="text-indigo-200" />
+                  <DoneAllIcon sx={{ fontSize: 14 }} className="text-white/75" />
                 ) : (
-                  <DoneIcon sx={{ fontSize: 13 }} className="text-indigo-200" />
+                  <DoneIcon sx={{ fontSize: 13 }} className="text-white/75" />
                 )}
               </span>
             )}
@@ -216,7 +218,7 @@ const Message = ({
         {/* Reaction Badges */}
         {Object.keys(reactionCounts).length > 0 && (
           <div
-            className={`flex flex-wrap gap-1 mt-1 z-10 ${
+            className={`flex flex-wrap gap-1 mt-1 z-10 animate-pop-in ${
               isSender ? 'justify-end mr-1' : 'justify-start ml-1'
             }`}
           >
@@ -225,14 +227,14 @@ const Message = ({
                 key={emoji}
                 type="button"
                 onClick={() => onReact && onReact(_id, emoji)}
-                className={`inline-flex items-center px-1.5 py-0.5 rounded-full text-xs shadow-xs border transition-transform hover:scale-110 ${
+                className={`inline-flex items-center px-2 py-0.5 rounded-full text-xs shadow-sm border backdrop-blur-md transition-all hover:scale-110 ${
                   hasUserReacted(emoji)
-                    ? 'bg-indigo-50 border-indigo-300 text-indigo-700 font-medium'
-                    : 'bg-white border-gray-200 text-gray-700'
+                    ? 'bg-purple-500/30 border-pink-400/50 text-white font-semibold'
+                    : 'bg-slate-900/70 border-white/15 text-white/90'
                 }`}
               >
                 <span>{emoji}</span>
-                {count > 1 && <span className="ml-1 text-[10px] font-semibold">{count}</span>}
+                {count > 1 && <span className="ml-1 text-[10px] font-bold">{count}</span>}
               </button>
             ))}
           </div>

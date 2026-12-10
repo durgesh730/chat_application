@@ -1,85 +1,80 @@
-import React, { useState } from 'react'
-import { Link } from "react-router-dom"
+import React from 'react';
+import { Link } from 'react-router-dom';
 import { CircularProgress } from '@mui/material';
-import img from "../../../assets/images/Forgotpassword.png"
-import { FaEye, FaEyeSlash } from 'react-icons/fa';
+import LockOutlinedIcon from '@mui/icons-material/LockOutlined';
+import ArrowBackRoundedIcon from '@mui/icons-material/ArrowBackRounded';
+import ArrowForwardRoundedIcon from '@mui/icons-material/ArrowForwardRounded';
+import AuthShell, { AuthInput, PasswordRequirements } from './AuthShell';
 
 const ChangePasswordUI = ({ submit, state, updateState, isLoading }) => {
-    const [showPassword, setShowPassword] = useState(false);
-    const [showCpassword, setShowCpassword] = useState(false);
-
-    return (
-        <div className="flex min-h-screen">
-            <div className="w-full md:w-1/2 p-10 pt-24 bg-white">
-                <div className="max-w-md mx-auto">
-                    <h1 className="text-4xl font-bold mb-6 text-black">Change Password.</h1>
-                    <p className="mb-6 text-gray-500">
-                        Change Password with your data that you entered during your registration
-                    </p>
-                    <form>
-                        <div className="mb-4 relative">
-                            <label className="block text-gray-700">Password</label>
-                            <input
-                                type={showPassword ? 'text' : 'password'}
-                                placeholder="at least 8 characters"
-                                className="w-full p-2 border border-gray-300 rounded mt-2 pr-10"
-                                value={state.password}
-                                name='password'
-                                onChange={(e) => updateState({ password: e.target.value })}
-                            />
-                            <div
-                                className="absolute inset-y-0 right-0 top-7 pr-3 flex items-center text-gray-500 text-lg cursor-pointer"
-                                onClick={() => setShowPassword(!showPassword)}
-                            >
-                                {showPassword ? <FaEye /> : <FaEyeSlash />}
-                            </div>
-                        </div>
-
-                        <div className="mb-4 relative">
-                            <label className="block text-gray-700">Confirm Password</label>
-                            <input
-                                type={showCpassword ? 'text' : 'password'}
-                                placeholder="at least 8 characters"
-                                className="w-full p-2 border border-gray-300 rounded mt-2 pr-10"
-                                value={state.cpassword}
-                                name='password'
-                                onChange={(e) => updateState({ cpassword: e.target.value })}
-                            />
-                            <div
-                                className="absolute inset-y-0 right-0 top-7 pr-3 flex items-center text-gray-500 text-lg cursor-pointer"
-                                onClick={() => setShowCpassword(!showCpassword)}
-                            >
-                                {showCpassword ? <FaEye /> : <FaEyeSlash />}
-                            </div>
-                        </div>
-
-                        <div className="text-right mb-4">
-                            <Link to="/login" className="text-[--active-purple-color] hover:underline">
-                                Login?
-                            </Link>
-                        </div>
-                        <button onClick={(e) => submit(e)} className="w-full bg-[--active-purple-color] text-white p-3 rounded-full">
-                            {isLoading && <CircularProgress color='white' size={12} />}
-                            Submit
-                        </button>
-                    </form>
-                </div>
-            </div>
-
-            {/* Right Side - Illustration */}
-            <div className="hidden md:flex md:w-1/2 bg-purple-50 justify-center items-center">
-                <div className="text-center">
-                    <h2 className="text-4xl font-bold text-[--active-purple-color]">Welcome back</h2>
-                    <p className="text-gray-600 mt-4">Nice to see you again</p>
-                    <img
-                        src={img}
-                        alt="Welcome illustration"
-                        className="mt-6 w-[60%] mx-auto"
-                    />
-                </div>
-            </div>
+  return (
+    <AuthShell
+      title="Set new password"
+      subtitle="Choose a strong password you haven't used before."
+      showcaseBadge="Security Update"
+      showcaseHeading="Keep your conversations protected."
+      showcaseSubtext="Once updated, you can sign straight back into your private chat workspace."
+      footer={
+        <Link
+          to="/login"
+          className="inline-flex items-center gap-1.5 font-semibold text-sky-400 hover:text-sky-300 hover:underline transition-colors"
+        >
+          <ArrowBackRoundedIcon sx={{ fontSize: 16 }} />
+          <span>Back to Sign in</span>
+        </Link>
+      }
+    >
+      <form onSubmit={submit} className="space-y-4">
+        <div className="space-y-2">
+          <AuthInput
+            id="reset-password"
+            name="password"
+            label="New Password"
+            placeholder="Create a strong password"
+            autoComplete="new-password"
+            isPassword
+            value={state.password}
+            onChange={(e) => updateState({ password: e.target.value })}
+            icon={<LockOutlinedIcon sx={{ fontSize: 19 }} />}
+          />
+          <PasswordRequirements password={state.password} />
         </div>
-    )
-}
 
-export default ChangePasswordUI
+        <AuthInput
+          id="reset-cpassword"
+          name="cpassword"
+          label="Confirm Password"
+          placeholder="Re-enter your new password"
+          autoComplete="new-password"
+          isPassword
+          value={state.cpassword}
+          onChange={(e) => updateState({ cpassword: e.target.value })}
+          icon={<LockOutlinedIcon sx={{ fontSize: 19 }} />}
+        />
+
+        <button
+          type="submit"
+          disabled={isLoading}
+          className="group relative flex w-full items-center justify-center gap-2 rounded-2xl bg-gradient-to-r from-indigo-500 via-purple-500 to-pink-500 px-5 py-3.5 text-sm font-bold text-white shadow-lg shadow-purple-500/30 transition-all duration-200 hover:shadow-xl hover:shadow-pink-500/35 hover:-translate-y-0.5 active:translate-y-0 disabled:opacity-70 disabled:cursor-not-allowed"
+        >
+          {isLoading ? (
+            <>
+              <CircularProgress size={16} sx={{ color: 'white' }} />
+              <span>Updating password...</span>
+            </>
+          ) : (
+            <>
+              <span>Update Password</span>
+              <ArrowForwardRoundedIcon
+                sx={{ fontSize: 18 }}
+                className="transition-transform duration-200 group-hover:translate-x-1"
+              />
+            </>
+          )}
+        </button>
+      </form>
+    </AuthShell>
+  );
+};
+
+export default ChangePasswordUI;

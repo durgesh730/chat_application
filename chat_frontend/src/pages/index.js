@@ -75,6 +75,7 @@ const Chat = () => {
   const [showAiAssistant, setShowAiAssistant] = useState(false);
   const [showAiReplies, setShowAiReplies] = useState(false);
   const [openProfileDrawer, setOpenProfileDrawer] = useState(false);
+  const [showRightPanel, setShowRightPanel] = useState(true);
   const [replyingTo, setReplyingTo] = useState(null);
 
   // Image Upload State
@@ -101,9 +102,15 @@ const Chat = () => {
 
   const isReceiverOnline = isUserOnline(receiverId);
 
-  // Scroll to bottom smoothly
+  // Scroll ONLY the message container to bottom (never ancestor containers)
   const scrollToBottom = (behavior = 'smooth') => {
-    messagesEndRef.current?.scrollIntoView({ behavior });
+    const container = chatContainerRef.current;
+    if (container) {
+      container.scrollTo({
+        top: container.scrollHeight,
+        behavior,
+      });
+    }
     setNewMessagesWhileScrolled(0);
   };
 
@@ -554,547 +561,577 @@ const Chat = () => {
     return groups;
   }, [messages]);
 
+  const sharedImages = useMemo(
+    () => messages.filter((msg) => msg.messageType === 'image' && msg.fileUrl && !msg.deletedForEveryone),
+    [messages]
+  );
+
   return (
-    <div className="flex flex-col h-full bg-slate-50 relative select-none">
-      {/* 1. Header with Instagram Handle & Unique ID */}
-      <header className="px-4 py-3 bg-white/90 backdrop-blur-md border-b border-gray-100 flex items-center justify-between z-10 shadow-xs">
-        <div className="flex items-center space-x-3 min-w-0">
-          <button
-            type="button"
-            onClick={() => setReceiver(null)}
-            className="p-1.5 -ml-1 text-gray-500 hover:text-indigo-600 hover:bg-gray-100 rounded-xl transition-colors md:hidden"
-            title="Back to contacts"
-          >
-            <ArrowBackIcon sx={{ fontSize: 20 }} />
-          </button>
+    <div className="flex h-full min-h-0 w-full overflow-hidden select-none">
+      {/* CENTER PANE: Main Chat Column */}
+      <div className="flex flex-col flex-1 min-w-0 min-h-0 h-full bg-transparent relative overflow-hidden">
+        {/* 1. Frosted Dark Glass Chat Header */}
+        <header className="shrink-0 px-4 sm:px-5 py-3 bg-slate-950/35 backdrop-blur-xl border-b border-white/10 flex items-center justify-between z-10">
+          <div className="flex items-center space-x-3 min-w-0">
+            <button
+              type="button"
+              onClick={() => setReceiver(null)}
+              className="p-2 -ml-1 text-white/70 hover:text-white hover:bg-white/10 rounded-xl transition-all md:hidden"
+              title="Back to contacts"
+            >
+              <ArrowBackIcon sx={{ fontSize: 20 }} />
+            </button>
 
-          <div
-            className="relative cursor-pointer shrink-0"
-            onClick={() => setOpenProfileDrawer(true)}
-          >
-            <img
-              src={
-                receiver?.profile_image ||
-                `https://ui-avatars.com/api/?background=random&size=128&rounded=true&name=${encodeURIComponent(receiverHandle)}`
-              }
-              alt={receiverHandle}
-              className="w-11 h-11 rounded-full object-cover shadow-xs ring-2 ring-indigo-50 hover:ring-indigo-300 transition-all"
-            />
-            <span
-              className={`absolute bottom-0 right-0 w-3.5 h-3.5 rounded-full border-2 border-white ${
-                isReceiverOnline
-                  ? 'bg-emerald-500 ring-2 ring-emerald-200'
-                  : 'bg-gray-300'
-              }`}
-              title={isReceiverOnline ? 'Online' : 'Offline'}
-            />
-          </div>
+            <div
+              className="relative cursor-pointer shrink-0 group"
+              onClick={() => setOpenProfileDrawer(true)}
+            >
+              <img
+                src={
+                  receiver?.profile_image ||
+                  `https://ui-avatars.com/api/?background=6366f1&color=fff&size=128&rounded=true&name=${encodeURIComponent(receiverHandle)}`
+                }
+                alt={receiverHandle}
+                className="w-10 h-10 rounded-full object-cover shadow-md ring-2 ring-white/15 group-hover:ring-pink-400/60 group-hover:scale-105 transition-all duration-200"
+              />
+              <span
+                className={`absolute bottom-0 right-0 w-3 h-3 rounded-full border-2 border-[#121526] ${
+                  isReceiverOnline ? 'bg-emerald-400' : 'bg-slate-500'
+                }`}
+                title={isReceiverOnline ? 'Online' : 'Offline'}
+              />
+            </div>
 
-          <div
-            className="min-w-0 cursor-pointer"
-            onClick={() => setOpenProfileDrawer(true)}
-          >
-            <h2 className="text-sm sm:text-base font-bold text-gray-900 truncate hover:text-indigo-600 transition-colors">
-              {receiverHandle}
-            </h2>
-            <div className="flex items-center space-x-1.5 h-4">
-              {isTyping ? (
-                <div className="flex items-center space-x-1 text-emerald-600 text-xs font-medium">
-                  <span className="flex space-x-1">
-                    <span className="w-1.5 h-1.5 bg-emerald-500 rounded-full animate-bounce [animation-delay:-0.3s]" />
-                    <span className="w-1.5 h-1.5 bg-emerald-500 rounded-full animate-bounce [animation-delay:-0.15s]" />
-                    <span className="w-1.5 h-1.5 bg-emerald-500 rounded-full animate-bounce" />
-                  </span>
-                  <span className="ml-1">typing...</span>
-                </div>
-              ) : (
-                <div className="flex items-center space-x-2">
-                  <span
-                    className={`text-xs ${
-                      isReceiverOnline ? 'text-emerald-600 font-medium' : 'text-gray-400'
-                    }`}
-                  >
-                    {isReceiverOnline ? 'Online' : 'Offline'}
-                  </span>
-                  <span className="text-[10px] font-mono text-gray-300">
-                    {receiverUniqueId}
-                  </span>
-                </div>
-              )}
+            <div
+              className="min-w-0 cursor-pointer"
+              onClick={() => setOpenProfileDrawer(true)}
+            >
+              <h2 className="text-sm sm:text-base font-extrabold tracking-tight text-white truncate hover:text-pink-300 transition-colors">
+                {receiverHandle}
+              </h2>
+              <div className="flex items-center space-x-1.5 h-4">
+                {isTyping ? (
+                  <div className="flex items-center space-x-1.5 text-emerald-400 text-xs font-semibold animate-fade-in">
+                    <span className="flex space-x-1">
+                      <span className="w-1.5 h-1.5 bg-emerald-400 rounded-full animate-bounce [animation-delay:-0.3s]" />
+                      <span className="w-1.5 h-1.5 bg-emerald-400 rounded-full animate-bounce [animation-delay:-0.15s]" />
+                      <span className="w-1.5 h-1.5 bg-emerald-400 rounded-full animate-bounce" />
+                    </span>
+                    <span>typing...</span>
+                  </div>
+                ) : (
+                  <div className="flex items-center space-x-2">
+                    <span
+                      className={`text-xs ${
+                        isReceiverOnline ? 'text-emerald-400 font-medium' : 'text-white/45'
+                      }`}
+                    >
+                      {isReceiverOnline ? 'Active now' : 'Offline'}
+                    </span>
+                    <span className="text-[10px] font-mono text-white/30">
+                      {receiverUniqueId}
+                    </span>
+                  </div>
+                )}
+              </div>
             </div>
           </div>
-        </div>
 
-        {/* Action Header Controls */}
-        <div className="flex items-center space-x-1 text-gray-500">
-          {connectionStatus === 'accepted' && (
-            <>
-              <Tooltip title="Search in chat" arrow>
+          {/* Action Header Controls (Electric Blue / Accent Icons) */}
+          <div className="flex items-center space-x-1">
+            {connectionStatus === 'accepted' && (
+              <>
+                <Tooltip title="Search in chat" arrow>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setShowSearch(!showSearch);
+                      setSearchQuery('');
+                    }}
+                    className={`p-2 rounded-xl transition-all hover:scale-105 ${
+                      showSearch
+                        ? 'bg-sky-500/20 text-sky-300'
+                        : 'text-sky-400 hover:bg-white/10 hover:text-sky-300'
+                    }`}
+                  >
+                    <SearchIcon sx={{ fontSize: 20 }} />
+                  </button>
+                </Tooltip>
+
+                <Tooltip title="Clear chat history" arrow>
+                  <button
+                    type="button"
+                    onClick={() => setShowClearDialog(true)}
+                    className="p-2 text-sky-400 hover:bg-rose-500/20 hover:text-rose-300 rounded-xl transition-all hover:scale-105"
+                  >
+                    <DeleteSweepIcon sx={{ fontSize: 20 }} />
+                  </button>
+                </Tooltip>
+              </>
+            )}
+
+            {/* Toggle 3rd pane on xl, open drawer on smaller screens */}
+            <Tooltip title="Toggle Profile & Media Panel" arrow>
+              <button
+                type="button"
+                onClick={() => {
+                  if (window.innerWidth >= 1280) {
+                    setShowRightPanel((prev) => !prev);
+                  } else {
+                    setOpenProfileDrawer(true);
+                  }
+                }}
+                className={`p-2 rounded-xl transition-all hover:scale-105 ${
+                  showRightPanel
+                    ? 'text-sky-300 bg-sky-500/15 xl:bg-sky-500/20'
+                    : 'text-sky-400 hover:bg-white/10'
+                }`}
+              >
+                <InfoOutlinedIcon sx={{ fontSize: 20 }} />
+              </button>
+            </Tooltip>
+          </div>
+        </header>
+
+        {/* 2. In-Chat Search Bar */}
+        {showSearch && connectionStatus === 'accepted' && (
+          <div className="px-4 py-2.5 bg-slate-950/55 backdrop-blur-xl border-b border-white/10 flex items-center justify-between text-xs z-10 animate-slide-up">
+            <div className="flex items-center flex-1 max-w-md space-x-2">
+              <SearchIcon sx={{ fontSize: 18 }} className="text-sky-400" />
+              <input
+                type="text"
+                placeholder="Search in this chat..."
+                value={searchQuery}
+                onChange={(e) => {
+                  setSearchQuery(e.target.value);
+                  setCurrentMatchIndex(0);
+                }}
+                autoFocus
+                className="w-full bg-white/[0.08] border border-white/15 rounded-xl py-1.5 px-3 text-xs text-white placeholder-white/40 focus:outline-none focus:ring-2 focus:ring-sky-400/30"
+              />
+            </div>
+
+            <div className="flex items-center space-x-2 ml-3">
+              {searchQuery && (
+                <span className="text-sky-300 font-semibold">
+                  {searchMatches.length > 0
+                    ? `${currentMatchIndex + 1} of ${searchMatches.length} matches`
+                    : 'No matches'}
+                </span>
+              )}
+              <button
+                type="button"
+                onClick={() => {
+                  setShowSearch(false);
+                  setSearchQuery('');
+                }}
+                className="p-1 text-white/50 hover:text-white rounded-lg hover:bg-white/10 transition-colors"
+              >
+                <CloseIcon sx={{ fontSize: 16 }} />
+              </button>
+            </div>
+          </div>
+        )}
+
+        {/* 3. Messages Stream OR Invite Wall */}
+        <div
+          ref={chatContainerRef}
+          onScroll={handleScroll}
+          className="flex-1 min-h-0 overflow-y-auto px-3 sm:px-5 py-5 space-y-1"
+        >
+          {connectionStatus === 'checking' ? (
+            <div className="flex flex-col items-center justify-center h-full text-white/50 space-y-2.5 animate-fade-in">
+              <CircularProgress size={26} sx={{ color: '#ec4899' }} />
+              <span className="text-xs font-medium">Checking connection...</span>
+            </div>
+          ) : connectionStatus === 'pending_sent' ? (
+            /* INVITE PENDING STATE */
+            <div className="flex flex-col items-center justify-center h-full text-center px-4 max-w-md mx-auto animate-fade-up">
+              <div className="w-16 h-16 bg-amber-500/15 border border-amber-400/30 text-amber-300 rounded-3xl flex items-center justify-center mb-4 shadow-lg animate-float-slow">
+                <HourglassEmptyIcon sx={{ fontSize: 32 }} />
+              </div>
+              <h3 className="text-lg font-extrabold text-white mb-1.5">
+                Chat Invite Sent
+              </h3>
+              <p className="text-xs text-white/60 mb-5 leading-relaxed">
+                You sent a chat invite to{' '}
+                <strong className="text-white">{receiverHandle}</strong> ({receiverUniqueId}).
+                As soon as they accept your invite, this 1-on-1 chat room will automatically unlock!
+              </p>
+              <div className="p-3.5 bg-white/[0.07] backdrop-blur-xl border border-white/12 rounded-2xl text-xs text-white/75 w-full flex items-center space-x-2.5 shadow-md">
+                <LockOutlinedIcon sx={{ fontSize: 16 }} className="text-pink-400 shrink-0" />
+                <span>Private invite protection: messages are locked until accepted.</span>
+              </div>
+            </div>
+          ) : connectionStatus === 'pending_received' ? (
+            /* INVITE RECEIVED STATE */
+            <div className="flex flex-col items-center justify-center h-full text-center px-4 max-w-md mx-auto animate-fade-up">
+              <div className="w-16 h-16 bg-purple-500/20 border border-purple-400/30 text-pink-300 rounded-3xl flex items-center justify-center mb-4 shadow-lg animate-float-slow">
+                <WavingHandIcon sx={{ fontSize: 32 }} />
+              </div>
+              <h3 className="text-lg font-extrabold text-white mb-1.5">
+                {receiverHandle} wants to chat
+              </h3>
+              <p className="text-xs text-white/80 bg-white/[0.08] border border-white/12 px-4 py-2.5 rounded-2xl mb-4 leading-relaxed italic backdrop-blur-md">
+                &ldquo;{inviteData?.message || 'Sent you a chat invite'}&rdquo;
+              </p>
+              <p className="text-xs text-white/50 mb-6">
+                Accepting will allow {receiverHandle} to send messages and see when you are active.
+              </p>
+              <div className="flex space-x-3 w-full">
+                <button
+                  type="button"
+                  onClick={() => handleRespondInvite('accept')}
+                  className="flex-1 py-3 px-4 bg-gradient-to-r from-indigo-500 via-purple-500 to-pink-500 text-white rounded-2xl text-xs font-bold shadow-lg shadow-purple-500/30 hover:opacity-95 hover:-translate-y-0.5 transition-all"
+                >
+                  Accept Invite
+                </button>
+                <button
+                  type="button"
+                  onClick={() => handleRespondInvite('reject')}
+                  className="py-3 px-5 bg-white/[0.08] border border-white/15 text-white/80 hover:text-rose-300 hover:bg-rose-500/20 rounded-2xl text-xs font-semibold transition-all"
+                >
+                  Decline
+                </button>
+              </div>
+            </div>
+          ) : connectionStatus === 'none' ? (
+            /* NO CONNECTION STATE */
+            <div className="flex flex-col items-center justify-center h-full text-center px-4 max-w-md mx-auto animate-fade-up">
+              <div className="w-16 h-16 bg-white/[0.08] border border-white/15 text-pink-300 rounded-3xl flex items-center justify-center mb-4 shadow-lg backdrop-blur-xl animate-float-slow">
+                <LockOutlinedIcon sx={{ fontSize: 32 }} />
+              </div>
+              <h3 className="text-lg font-extrabold text-white mb-1.5">
+                Start a 1-on-1 Chat
+              </h3>
+              <p className="text-xs text-white/60 mb-6 leading-relaxed">
+                To message <strong className="text-white">{receiverHandle}</strong> ({receiverUniqueId}),
+                you must send a chat invite first. Once they accept, you can start messaging.
+              </p>
+              <button
+                type="button"
+                onClick={() => setInviteModalOpen(true)}
+                className="py-3 px-6 bg-gradient-to-r from-indigo-500 via-purple-500 to-pink-500 text-white rounded-2xl text-xs font-bold shadow-lg shadow-purple-500/30 hover:opacity-95 hover:-translate-y-0.5 transition-all flex items-center space-x-2"
+              >
+                <SendIcon sx={{ fontSize: 15 }} />
+                <span>Send Chat Invite</span>
+              </button>
+            </div>
+          ) : (
+            /* ACCEPTED CHAT: MESSAGE STREAM */
+            messages.length === 0 ? (
+              <div className="flex flex-col items-center justify-center h-full text-center px-4 py-16 animate-fade-up">
+                <div className="w-16 h-16 bg-white/[0.08] rounded-3xl shadow-lg border border-white/15 backdrop-blur-xl flex items-center justify-center text-pink-300 mb-4 animate-float-slow">
+                  <WavingHandIcon sx={{ fontSize: 32 }} />
+                </div>
+                <h3 className="text-base font-extrabold text-white">
+                  You are connected!
+                </h3>
+                <p className="text-xs text-white/55 mt-1 max-w-xs">
+                  Chat invite accepted. Say hello to {receiverHandle}!
+                </p>
                 <button
                   type="button"
                   onClick={() => {
-                    setShowSearch(!showSearch);
-                    setSearchQuery('');
+                    setInputMessage('Hello! 👋');
                   }}
-                  className={`p-2 rounded-xl transition-colors ${
-                    showSearch
-                      ? 'bg-indigo-50 text-indigo-600'
-                      : 'hover:bg-gray-100 hover:text-indigo-600'
-                  }`}
+                  className="mt-4 px-5 py-2 text-xs font-bold text-white bg-white/[0.1] hover:bg-white/[0.18] border border-white/15 rounded-full transition-all hover:scale-105"
                 >
-                  <SearchIcon sx={{ fontSize: 20 }} />
+                  Say &ldquo;Hello! 👋&rdquo;
                 </button>
-              </Tooltip>
+              </div>
+            ) : (
+              groupedMessages.map((item, idx) => {
+                if (item.type === 'date') {
+                  return (
+                    <div key={`date-${idx}`} className="flex justify-center my-4 animate-fade-in">
+                      <span className="px-3.5 py-1 bg-black/30 backdrop-blur-md border border-white/10 rounded-full text-[11px] font-semibold text-white/60">
+                        {item.label}
+                      </span>
+                    </div>
+                  );
+                }
 
-              <Tooltip title="Clear chat history" arrow>
-                <button
-                  type="button"
-                  onClick={() => setShowClearDialog(true)}
-                  className="p-2 hover:bg-red-50 hover:text-red-600 rounded-xl transition-colors"
-                >
-                  <DeleteSweepIcon sx={{ fontSize: 20 }} />
-                </button>
-              </Tooltip>
-            </>
+                const msg = item.data;
+                return (
+                  <Message
+                    key={msg._id || idx}
+                    msg={msg}
+                    isSender={msg.isSender}
+                    currentUserId={senderId}
+                    onReply={(m) => setReplyingTo(m)}
+                    onReact={handleReact}
+                    onDelete={handleDeleteMessage}
+                    onImageClick={(url) => setLightboxImage(url)}
+                  />
+                );
+              })
+            )
           )}
-
-          <Tooltip title="View User Profile" arrow>
-            <button
-              type="button"
-              onClick={() => setOpenProfileDrawer(true)}
-              className="p-2 hover:bg-gray-100 hover:text-indigo-600 rounded-xl transition-colors"
-            >
-              <InfoOutlinedIcon sx={{ fontSize: 20 }} />
-            </button>
-          </Tooltip>
+          <div ref={messagesEndRef} />
         </div>
-      </header>
 
-      {/* 2. In-Chat Search Bar */}
-      {showSearch && connectionStatus === 'accepted' && (
-        <div className="px-4 py-2 bg-indigo-50/90 border-b border-indigo-100 flex items-center justify-between text-xs z-10">
-          <div className="flex items-center flex-1 max-w-md space-x-2">
-            <SearchIcon sx={{ fontSize: 18 }} className="text-indigo-500" />
-            <input
-              type="text"
-              placeholder="Search in this chat..."
-              value={searchQuery}
-              onChange={(e) => {
-                setSearchQuery(e.target.value);
-                setCurrentMatchIndex(0);
-              }}
-              autoFocus
-              className="w-full bg-white border border-indigo-200 rounded-lg py-1 px-3 text-xs focus:outline-none focus:ring-1 focus:ring-indigo-500"
-            />
-          </div>
-
-          <div className="flex items-center space-x-2 ml-3">
-            {searchQuery && (
-              <span className="text-indigo-700 font-medium">
-                {searchMatches.length > 0
-                  ? `${currentMatchIndex + 1} of ${searchMatches.length} matches`
-                  : 'No matches'}
+        {/* Floating Scroll to Bottom Button */}
+        {showScrollBottom && connectionStatus === 'accepted' && (
+          <button
+            type="button"
+            onClick={() => scrollToBottom('smooth')}
+            className="absolute bottom-24 right-6 z-20 w-10 h-10 bg-slate-900/85 backdrop-blur-xl hover:bg-slate-800 text-pink-300 rounded-full shadow-xl border border-white/15 flex items-center justify-center transition-all hover:scale-110 animate-pop-in"
+            title="Scroll to bottom"
+          >
+            <KeyboardArrowDownIcon />
+            {newMessagesWhileScrolled > 0 && (
+              <span className="absolute -top-1 -right-1 w-5 h-5 bg-gradient-to-r from-indigo-500 to-pink-500 text-white rounded-full text-[10px] font-bold flex items-center justify-center shadow-sm">
+                {newMessagesWhileScrolled}
               </span>
             )}
+          </button>
+        )}
+
+        {/* Replying Banner */}
+        {replyingTo && connectionStatus === 'accepted' && (
+          <div className="px-4 py-2.5 bg-slate-950/60 backdrop-blur-xl border-t border-white/10 flex items-center justify-between text-xs z-10 animate-slide-up">
+            <div className="flex items-center space-x-2 border-l-4 border-pink-400 pl-2.5 min-w-0">
+              <div>
+                <span className="font-bold text-pink-300 block">
+                  Replying to {replyingTo.isSender ? 'yourself' : receiverHandle}
+                </span>
+                <p className="text-white/70 truncate max-w-sm">
+                  {replyingTo.message ||
+                    (replyingTo.messageType === 'image' ? '📷 Photo' : 'Attachment')}
+                </p>
+              </div>
+            </div>
             <button
               type="button"
-              onClick={() => {
-                setShowSearch(false);
-                setSearchQuery('');
-              }}
-              className="p-1 text-gray-500 hover:text-gray-800 rounded-lg"
+              onClick={() => setReplyingTo(null)}
+              className="p-1 text-white/50 hover:text-white rounded-full hover:bg-white/10 transition-colors"
             >
               <CloseIcon sx={{ fontSize: 16 }} />
             </button>
           </div>
-        </div>
-      )}
+        )}
 
-      {/* 3. Messages Stream OR Invite Wall */}
-      <div
-        ref={chatContainerRef}
-        onScroll={handleScroll}
-        className="flex-1 overflow-y-auto px-4 py-4 space-y-1"
-        style={{
-          backgroundImage:
-            'radial-gradient(rgba(99, 102, 241, 0.04) 1px, transparent 1px)',
-          backgroundSize: '20px 20px',
-        }}
-      >
-        {connectionStatus === 'checking' ? (
-          <div className="flex flex-col items-center justify-center h-full text-gray-400 space-y-2">
-            <CircularProgress size={24} sx={{ color: '#6366f1' }} />
-            <span className="text-xs">Checking connection...</span>
-          </div>
-        ) : connectionStatus === 'pending_sent' ? (
-          /* INVITE PENDING STATE */
-          <div className="flex flex-col items-center justify-center h-full text-center px-4 max-w-md mx-auto">
-            <div className="w-16 h-16 bg-amber-50 text-amber-600 rounded-3xl flex items-center justify-center mb-4 shadow-sm border border-amber-100">
-              <HourglassEmptyIcon sx={{ fontSize: 32 }} />
+        {/* Image Preview Banner */}
+        {selectedImage && connectionStatus === 'accepted' && (
+          <div className="px-4 py-2.5 bg-slate-950/60 backdrop-blur-xl border-t border-white/10 flex items-center justify-between z-10 animate-slide-up">
+            <div className="flex items-center space-x-3">
+              <img
+                src={selectedImage.preview}
+                alt="Preview"
+                className="w-14 h-14 object-cover rounded-2xl border border-white/15 shadow-md"
+              />
+              <div className="text-xs">
+                <span className="font-semibold text-white block truncate max-w-[200px]">
+                  {selectedImage.file?.name}
+                </span>
+                <span className="text-white/45">
+                  {(selectedImage.file?.size / 1024).toFixed(1)} KB
+                </span>
+              </div>
             </div>
-            <h3 className="text-base font-bold text-gray-900 mb-1">
-              Chat Invite Sent
-            </h3>
-            <p className="text-xs text-gray-500 mb-4 leading-relaxed">
-              You sent a chat invite to{' '}
-              <strong className="text-gray-900">{receiverHandle}</strong> ({receiverUniqueId}).
-              As soon as they accept your invite, this 1-on-1 chat room will automatically unlock!
-            </p>
-            <div className="p-3 bg-white border border-gray-200 rounded-xl text-xs text-gray-600 w-full flex items-center space-x-2">
-              <LockOutlinedIcon sx={{ fontSize: 16 }} className="text-gray-400 shrink-0" />
-              <span>Instagram-style privacy: messages are protected until accepted.</span>
-            </div>
+            <button
+              type="button"
+              onClick={() => setSelectedImage(null)}
+              className="p-1.5 text-white/50 hover:text-rose-400 rounded-full hover:bg-rose-500/20 transition-colors"
+              title="Remove attachment"
+            >
+              <CloseIcon sx={{ fontSize: 18 }} />
+            </button>
           </div>
+        )}
+
+        {/* 4. Dark Glass Bottom Input Bar */}
+        {connectionStatus === 'accepted' ? (
+          <footer className="shrink-0 p-3 sm:px-4 sm:py-3.5 bg-slate-950/35 backdrop-blur-xl border-t border-white/10 z-10 relative">
+            {showEmojiPicker && (
+              <EmojiPicker
+                onSelectEmoji={(emoji) => {
+                  setInputMessage((prev) => prev + emoji);
+                }}
+                onClose={() => setShowEmojiPicker(false)}
+              />
+            )}
+
+            {showAiAssistant && (
+              <AiWritingAssistant
+                currentMessage={inputMessage}
+                onApply={(newMessage) => setInputMessage(newMessage)}
+                onClose={() => setShowAiAssistant(false)}
+              />
+            )}
+
+            {showAiReplies && (
+              <AiReplySuggestions
+                receiverId={receiverId}
+                partnerHandle={receiverHandle}
+                onSelectReply={(replyText) => setInputMessage(replyText)}
+                onClose={() => setShowAiReplies(false)}
+              />
+            )}
+
+            <input
+              type="file"
+              ref={fileInputRef}
+              accept="image/*"
+              className="hidden"
+              onChange={handleImageSelect}
+            />
+
+            <form
+              onSubmit={handleSendMessage}
+              className="flex items-center space-x-1.5"
+            >
+              <Tooltip title="Add Emoji" arrow>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setShowEmojiPicker(!showEmojiPicker);
+                    setShowAiAssistant(false);
+                    setShowAiReplies(false);
+                  }}
+                  className={`p-2 rounded-xl transition-all ${
+                    showEmojiPicker
+                      ? 'text-rose-300 bg-rose-500/20'
+                      : 'text-rose-400 hover:text-rose-300 hover:bg-white/10'
+                  }`}
+                >
+                  <SentimentSatisfiedAltIcon sx={{ fontSize: 21 }} />
+                </button>
+              </Tooltip>
+
+              <Tooltip title="Attach photo" arrow>
+                <button
+                  type="button"
+                  onClick={() => {
+                    fileInputRef.current?.click();
+                    setShowAiAssistant(false);
+                    setShowAiReplies(false);
+                    setShowEmojiPicker(false);
+                  }}
+                  className="p-2 text-rose-400 hover:text-rose-300 hover:bg-white/10 rounded-xl transition-all"
+                >
+                  <AttachFileIcon sx={{ fontSize: 21 }} />
+                </button>
+              </Tooltip>
+
+              {/* Translucent Pill Input */}
+              <div className="flex-1 flex items-center bg-white/[0.08] hover:bg-white/[0.11] focus-within:bg-white/[0.13] focus-within:ring-2 focus-within:ring-pink-400/30 border border-white/10 rounded-full px-3.5 py-0.5 transition-all duration-200">
+                <input
+                  type="text"
+                  className="flex-1 bg-transparent py-2 text-sm text-white placeholder-white/40 border-0 focus:outline-none focus:ring-0"
+                  placeholder={
+                    selectedImage
+                      ? 'Add an optional caption...'
+                      : 'Aa'
+                  }
+                  value={inputMessage}
+                  onChange={handleInputChange}
+                  onKeyDown={handleKeyDown}
+                />
+
+                <Tooltip title="AI Writing Assistant (Grammar & Rewrite)" arrow>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setShowAiAssistant((prev) => !prev);
+                      setShowAiReplies(false);
+                      setShowEmojiPicker(false);
+                    }}
+                    className={`p-1.5 rounded-full transition-all ${
+                      showAiAssistant
+                        ? 'text-pink-300 bg-pink-500/20'
+                        : 'text-white/50 hover:text-pink-300 hover:bg-white/10'
+                    }`}
+                  >
+                    <AutoAwesomeIcon sx={{ fontSize: 18 }} />
+                  </button>
+                </Tooltip>
+
+                <Tooltip title="AI Reply Suggestions (Gemini Context)" arrow>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setShowAiReplies((prev) => !prev);
+                      setShowAiAssistant(false);
+                      setShowEmojiPicker(false);
+                    }}
+                    className={`p-1.5 rounded-full transition-all ${
+                      showAiReplies
+                        ? 'text-sky-300 bg-sky-500/20'
+                        : 'text-white/50 hover:text-sky-300 hover:bg-white/10'
+                    }`}
+                  >
+                    <QuickreplyOutlinedIcon sx={{ fontSize: 18 }} />
+                  </button>
+                </Tooltip>
+              </div>
+
+              <button
+                type="submit"
+                disabled={(!inputMessage.trim() && !selectedImage) || isUploading}
+                className={`w-10 h-10 rounded-full flex items-center justify-center transition-all duration-200 ${
+                  (inputMessage.trim() || selectedImage) && !isUploading
+                    ? 'bg-gradient-to-r from-indigo-500 via-purple-500 to-rose-500 text-white shadow-lg shadow-rose-500/30 hover:scale-105 active:scale-95'
+                    : 'bg-white/[0.08] text-white/30 cursor-not-allowed'
+                }`}
+              >
+                {isUploading ? (
+                  <CircularProgress size={18} sx={{ color: 'white' }} />
+                ) : (
+                  <SendIcon sx={{ fontSize: 18 }} />
+                )}
+              </button>
+            </form>
+          </footer>
         ) : connectionStatus === 'pending_received' ? (
-          /* INVITE RECEIVED STATE */
-          <div className="flex flex-col items-center justify-center h-full text-center px-4 max-w-md mx-auto">
-            <div className="w-16 h-16 bg-indigo-50 text-indigo-600 rounded-3xl flex items-center justify-center mb-4 shadow-sm border border-indigo-100">
-              <WavingHandIcon sx={{ fontSize: 32 }} />
-            </div>
-            <h3 className="text-base font-bold text-gray-900 mb-1">
-              {receiverHandle} wants to chat
-            </h3>
-            <p className="text-xs text-gray-500 mb-4 leading-relaxed">
-              "{inviteData?.message || 'Sent you a chat invite'}"
-            </p>
-            <p className="text-xs text-gray-400 mb-6">
-              Accepting will allow {receiverHandle} to send messages and see when you are active.
-            </p>
-            <div className="flex space-x-3 w-full">
+          <footer className="p-3.5 bg-slate-950/45 backdrop-blur-xl border-t border-white/10 flex items-center justify-between z-10">
+            <span className="text-xs text-white/70">
+              Accept invite from <strong className="text-white">{receiverHandle}</strong> to start chatting.
+            </span>
+            <div className="flex space-x-2">
               <button
                 type="button"
                 onClick={() => handleRespondInvite('accept')}
-                className="flex-1 py-2.5 px-4 bg-gradient-to-r from-indigo-600 to-violet-600 text-white rounded-xl text-xs font-bold shadow-md hover:opacity-95 transition-opacity"
+                className="py-2 px-4 bg-gradient-to-r from-indigo-500 via-purple-500 to-pink-500 text-white rounded-xl text-xs font-bold shadow-md hover:opacity-95 transition-opacity"
               >
-                Accept Invite
+                Accept
               </button>
               <button
                 type="button"
                 onClick={() => handleRespondInvite('reject')}
-                className="py-2.5 px-4 bg-gray-100 text-gray-700 hover:text-red-600 hover:bg-red-50 rounded-xl text-xs font-semibold transition-colors"
+                className="py-2 px-3.5 bg-white/[0.08] text-white/75 hover:text-rose-300 hover:bg-rose-500/20 rounded-xl text-xs font-semibold transition-colors"
               >
                 Decline
               </button>
             </div>
-          </div>
-        ) : connectionStatus === 'none' ? (
-          /* NO CONNECTION STATE */
-          <div className="flex flex-col items-center justify-center h-full text-center px-4 max-w-md mx-auto">
-            <div className="w-16 h-16 bg-gray-100 text-gray-500 rounded-3xl flex items-center justify-center mb-4 shadow-sm">
-              <LockOutlinedIcon sx={{ fontSize: 32 }} />
-            </div>
-            <h3 className="text-base font-bold text-gray-900 mb-1">
-              Start a 1-on-1 Chat
-            </h3>
-            <p className="text-xs text-gray-500 mb-6 leading-relaxed">
-              To message <strong className="text-gray-900">{receiverHandle}</strong> ({receiverUniqueId}),
-              you must send a chat invite first. Once they accept, you can start messaging.
-            </p>
-            <button
-              type="button"
-              onClick={() => setInviteModalOpen(true)}
-              className="py-2.5 px-6 bg-gradient-to-r from-indigo-600 to-violet-600 text-white rounded-xl text-xs font-bold shadow-md hover:opacity-95 transition-opacity flex items-center space-x-2"
-            >
-              <SendIcon sx={{ fontSize: 14 }} />
-              <span>Send Chat Invite</span>
-            </button>
-          </div>
-        ) : (
-          /* ACCEPTED CHAT: MESSAGE STREAM */
-          messages.length === 0 ? (
-            <div className="flex flex-col items-center justify-center h-full text-center px-4 py-16">
-              <div className="w-16 h-16 bg-white rounded-3xl shadow-md border border-gray-100 flex items-center justify-center text-indigo-500 mb-4 transform hover:scale-110 transition-transform">
-                <WavingHandIcon sx={{ fontSize: 32 }} />
-              </div>
-              <h3 className="text-base font-bold text-gray-800">
-                You are connected!
-              </h3>
-              <p className="text-xs text-gray-500 mt-1 max-w-xs">
-                Chat invite accepted. Say hello to {receiverHandle}!
-              </p>
-              <button
-                type="button"
-                onClick={() => {
-                  setInputMessage('Hello! 👋');
-                }}
-                className="mt-4 px-4 py-1.5 text-xs font-medium text-indigo-600 bg-indigo-50 hover:bg-indigo-100 rounded-full transition-colors"
-              >
-                Say "Hello! 👋"
-              </button>
-            </div>
-          ) : (
-            groupedMessages.map((item, idx) => {
-              if (item.type === 'date') {
-                return (
-                  <div key={`date-${idx}`} className="flex justify-center my-4">
-                    <span className="px-3 py-1 bg-white/90 backdrop-blur-xs border border-gray-200/80 rounded-full text-[11px] font-medium text-gray-500 shadow-2xs">
-                      {item.label}
-                    </span>
-                  </div>
-                );
-              }
-
-              const msg = item.data;
-              return (
-                <Message
-                  key={msg._id || idx}
-                  msg={msg}
-                  isSender={msg.isSender}
-                  currentUserId={senderId}
-                  onReply={(m) => setReplyingTo(m)}
-                  onReact={handleReact}
-                  onDelete={handleDeleteMessage}
-                  onImageClick={(url) => setLightboxImage(url)}
-                />
-              );
-            })
-          )
-        )}
-        <div ref={messagesEndRef} />
+          </footer>
+        ) : null}
       </div>
 
-      {/* Floating Scroll to Bottom Button */}
-      {showScrollBottom && connectionStatus === 'accepted' && (
-        <button
-          type="button"
-          onClick={() => scrollToBottom('smooth')}
-          className="absolute bottom-24 right-6 z-20 w-10 h-10 bg-white hover:bg-gray-50 text-indigo-600 rounded-full shadow-lg border border-gray-200 flex items-center justify-center transition-all hover:scale-105"
-          title="Scroll to bottom"
-        >
-          <KeyboardArrowDownIcon />
-          {newMessagesWhileScrolled > 0 && (
-            <span className="absolute -top-1 -right-1 w-5 h-5 bg-indigo-600 text-white rounded-full text-[10px] font-bold flex items-center justify-center">
-              {newMessagesWhileScrolled}
-            </span>
-          )}
-        </button>
-      )}
-
-      {/* Replying Banner */}
-      {replyingTo && connectionStatus === 'accepted' && (
-        <div className="px-4 py-2 bg-indigo-50/90 border-t border-indigo-100 flex items-center justify-between text-xs z-10">
-          <div className="flex items-center space-x-2 border-l-4 border-indigo-600 pl-2 min-w-0">
-            <div>
-              <span className="font-semibold text-indigo-700 block">
-                Replying to {replyingTo.isSender ? 'yourself' : receiverHandle}
-              </span>
-              <p className="text-gray-600 truncate max-w-sm">
-                {replyingTo.message ||
-                  (replyingTo.messageType === 'image' ? '📷 Photo' : 'Attachment')}
-              </p>
-            </div>
-          </div>
-          <button
-            type="button"
-            onClick={() => setReplyingTo(null)}
-            className="p-1 text-gray-400 hover:text-gray-600 rounded-full hover:bg-indigo-100"
-          >
-            <CloseIcon sx={{ fontSize: 16 }} />
-          </button>
-        </div>
-      )}
-
-      {/* Image Preview Banner */}
-      {selectedImage && connectionStatus === 'accepted' && (
-        <div className="px-4 py-2 bg-white border-t border-gray-200 flex items-center justify-between z-10">
-          <div className="flex items-center space-x-3">
-            <img
-              src={selectedImage.preview}
-              alt="Preview"
-              className="w-14 h-14 object-cover rounded-xl border border-gray-200 shadow-xs"
-            />
-            <div className="text-xs">
-              <span className="font-medium text-gray-800 block truncate max-w-[200px]">
-                {selectedImage.file?.name}
-              </span>
-              <span className="text-gray-400">
-                {(selectedImage.file?.size / 1024).toFixed(1)} KB
-              </span>
-            </div>
-          </div>
-          <button
-            type="button"
-            onClick={() => setSelectedImage(null)}
-            className="p-1 text-gray-400 hover:text-red-500 rounded-full hover:bg-gray-100"
-            title="Remove attachment"
-          >
-            <CloseIcon sx={{ fontSize: 18 }} />
-          </button>
-        </div>
-      )}
-
-      {/* 4. Bottom Input Bar OR Bottom Request Acceptance Bar */}
-      {connectionStatus === 'accepted' ? (
-        <footer className="p-3 bg-white border-t border-gray-100 z-10 relative">
-          {showEmojiPicker && (
-            <EmojiPicker
-              onSelectEmoji={(emoji) => {
-                setInputMessage((prev) => prev + emoji);
-              }}
-              onClose={() => setShowEmojiPicker(false)}
-            />
-          )}
-
-          {/* AI Writing Assistant Popup */}
-          {showAiAssistant && (
-            <AiWritingAssistant
-              currentMessage={inputMessage}
-              onApply={(newMessage) => setInputMessage(newMessage)}
-              onClose={() => setShowAiAssistant(false)}
-            />
-          )}
-
-          {/* AI Reply Suggestions Popup */}
-          {showAiReplies && (
-            <AiReplySuggestions
-              receiverId={receiverId}
-              partnerHandle={receiverHandle}
-              onSelectReply={(replyText) => setInputMessage(replyText)}
-              onClose={() => setShowAiReplies(false)}
-            />
-          )}
-
-          <input
-            type="file"
-            ref={fileInputRef}
-            accept="image/*"
-            className="hidden"
-            onChange={handleImageSelect}
+      {/* 3RD PANE: Docked Dark Glass Right Info & Shared Media Panel on Desktop */}
+      {showRightPanel && (
+        <aside className="hidden xl:flex xl:w-[295px] 2xl:w-[315px] shrink-0 h-full min-h-0 overflow-hidden glass-sidebar border-l border-white/10">
+          <ProfileUI
+            profile={receiver}
+            onClearChat={() => setShowClearDialog(true)}
+            isCurrentAuthUser={false}
+            sharedImages={sharedImages}
+            onImageClick={(url) => setLightboxImage(url)}
           />
+        </aside>
+      )}
 
-          <form
-            onSubmit={handleSendMessage}
-            className="flex items-center bg-gray-100/90 hover:bg-gray-150 focus-within:bg-white focus-within:ring-2 focus-within:ring-indigo-500/20 focus-within:border-indigo-400 border border-gray-200/80 rounded-2xl p-1.5 transition-all duration-200"
-          >
-            <Tooltip title="Add Emoji" arrow>
-              <button
-                type="button"
-                onClick={() => {
-                  setShowEmojiPicker(!showEmojiPicker);
-                  setShowAiAssistant(false);
-                  setShowAiReplies(false);
-                }}
-                className={`p-2 rounded-xl transition-colors ${
-                  showEmojiPicker
-                    ? 'text-indigo-600 bg-indigo-50'
-                    : 'text-gray-400 hover:text-gray-600 hover:bg-gray-200/60'
-                }`}
-              >
-                <SentimentSatisfiedAltIcon sx={{ fontSize: 22 }} />
-              </button>
-            </Tooltip>
-
-            <Tooltip title="Attach photo" arrow>
-              <button
-                type="button"
-                onClick={() => {
-                  fileInputRef.current?.click();
-                  setShowAiAssistant(false);
-                  setShowAiReplies(false);
-                  setShowEmojiPicker(false);
-                }}
-                className="p-2 text-gray-400 hover:text-gray-600 hover:bg-gray-200/60 rounded-xl transition-colors"
-              >
-                <AttachFileIcon sx={{ fontSize: 22 }} />
-              </button>
-            </Tooltip>
-
-            <input
-              type="text"
-              className="flex-1 bg-transparent px-3 py-2 text-sm text-gray-800 placeholder-gray-400 border-0 focus:outline-none focus:ring-0"
-              placeholder={
-                selectedImage
-                  ? 'Add an optional caption...'
-                  : `Message ${receiverHandle}...`
-              }
-              value={inputMessage}
-              onChange={handleInputChange}
-              onKeyDown={handleKeyDown}
-            />
-
-            {/* AI Writing Assistant Button */}
-            <Tooltip title="AI Writing Assistant (Grammar & Rewrite)" arrow>
-              <button
-                type="button"
-                onClick={() => {
-                  setShowAiAssistant((prev) => !prev);
-                  setShowAiReplies(false);
-                  setShowEmojiPicker(false);
-                }}
-                className={`p-2 rounded-xl transition-all ${
-                  showAiAssistant
-                    ? 'text-indigo-600 bg-indigo-100 ring-1 ring-indigo-400'
-                    : 'text-gray-400 hover:text-indigo-600 hover:bg-indigo-50/70'
-                }`}
-              >
-                <AutoAwesomeIcon sx={{ fontSize: 20 }} />
-              </button>
-            </Tooltip>
-
-            {/* AI Reply Suggestions Button */}
-            <Tooltip title="AI Reply Suggestions (Gemini Context)" arrow>
-              <button
-                type="button"
-                onClick={() => {
-                  setShowAiReplies((prev) => !prev);
-                  setShowAiAssistant(false);
-                  setShowEmojiPicker(false);
-                }}
-                className={`p-2 rounded-xl transition-all ${
-                  showAiReplies
-                    ? 'text-violet-600 bg-violet-100 ring-1 ring-violet-400'
-                    : 'text-gray-400 hover:text-violet-600 hover:bg-violet-50/70'
-                }`}
-              >
-                <QuickreplyOutlinedIcon sx={{ fontSize: 20 }} />
-              </button>
-            </Tooltip>
-
-            <button
-              type="submit"
-              disabled={(!inputMessage.trim() && !selectedImage) || isUploading}
-              className={`w-10 h-10 rounded-xl flex items-center justify-center transition-all ${
-                (inputMessage.trim() || selectedImage) && !isUploading
-                  ? 'bg-gradient-to-r from-indigo-600 to-violet-600 text-white shadow-md shadow-indigo-300/40 hover:scale-105 active:scale-95'
-                  : 'bg-gray-200 text-gray-400 cursor-not-allowed'
-              }`}
-            >
-              {isUploading ? (
-                <CircularProgress size={18} sx={{ color: 'white' }} />
-              ) : (
-                <SendIcon sx={{ fontSize: 18 }} />
-              )}
-            </button>
-          </form>
-        </footer>
-      ) : connectionStatus === 'pending_received' ? (
-        <footer className="p-3 bg-white border-t border-gray-100 flex items-center justify-between z-10">
-          <span className="text-xs text-gray-600">
-            Accept invite from <strong>{receiverHandle}</strong> to start chatting.
-          </span>
-          <div className="flex space-x-2">
-            <button
-              type="button"
-              onClick={() => handleRespondInvite('accept')}
-              className="py-1.5 px-4 bg-gradient-to-r from-indigo-600 to-violet-600 text-white rounded-xl text-xs font-bold shadow-xs hover:opacity-95 transition-opacity"
-            >
-              Accept
-            </button>
-            <button
-              type="button"
-              onClick={() => handleRespondInvite('reject')}
-              className="py-1.5 px-3 bg-gray-100 text-gray-600 hover:text-red-600 hover:bg-red-50 rounded-xl text-xs font-semibold transition-colors"
-            >
-              Decline
-            </button>
-          </div>
-        </footer>
-      ) : null}
-
-      {/* 5. Profile Drawer */}
+      {/* 5. Profile Drawer (Mobile / Tablet / Smaller Desktop) */}
       <Drawer
         PaperProps={{
-          sx: { width: { xs: '85%', sm: '380px' } },
+          sx: {
+            width: { xs: '88%', sm: '360px' },
+            backgroundColor: 'rgba(13, 16, 30, 0.92)',
+            backdropFilter: 'blur(24px)',
+            color: '#fff',
+            borderLeft: '1px solid rgba(255,255,255,0.12)',
+          },
         }}
         anchor="right"
         open={openProfileDrawer}
@@ -1104,26 +1141,28 @@ const Chat = () => {
           profile={receiver}
           onClearChat={() => setShowClearDialog(true)}
           isCurrentAuthUser={false}
+          sharedImages={sharedImages}
+          onImageClick={(url) => setLightboxImage(url)}
         />
       </Drawer>
 
       {/* 6. Lightbox Fullscreen Modal */}
       {lightboxImage && (
         <div
-          className="fixed inset-0 z-50 bg-black/90 backdrop-blur-sm flex items-center justify-center p-4"
+          className="fixed inset-0 z-50 bg-black/90 backdrop-blur-md flex items-center justify-center p-4 animate-fade-in"
           onClick={() => setLightboxImage(null)}
         >
           <button
             type="button"
             onClick={() => setLightboxImage(null)}
-            className="absolute top-4 right-4 text-white hover:text-gray-300 p-2 rounded-full bg-white/10 hover:bg-white/20 transition-colors"
+            className="absolute top-4 right-4 text-white hover:text-white/75 p-2.5 rounded-full bg-white/10 hover:bg-white/20 transition-colors"
           >
             <CloseIcon sx={{ fontSize: 24 }} />
           </button>
           <img
             src={lightboxImage}
             alt="Fullscreen view"
-            className="max-h-[90vh] max-w-[90vw] object-contain rounded-2xl shadow-2xl"
+            className="max-h-[90vh] max-w-[90vw] object-contain rounded-2xl shadow-2xl animate-pop-in"
             onClick={(e) => e.stopPropagation()}
           />
         </div>
@@ -1134,21 +1173,28 @@ const Chat = () => {
         open={showClearDialog}
         onClose={() => setShowClearDialog(false)}
         PaperProps={{
-          sx: { borderRadius: 3, p: 1 },
+          sx: {
+            borderRadius: 4,
+            p: 1,
+            backgroundColor: 'rgba(17, 20, 38, 0.95)',
+            backdropFilter: 'blur(24px)',
+            color: '#fff',
+            border: '1px solid rgba(255,255,255,0.14)',
+          },
         }}
       >
-        <DialogTitle className="font-bold text-gray-900">
+        <DialogTitle className="font-bold text-white">
           Clear Conversation History?
         </DialogTitle>
         <DialogContent>
-          <p className="text-sm text-gray-600">
+          <p className="text-sm text-white/70">
             This will clear messages in this chat with {receiverHandle}. This action cannot be undone.
           </p>
         </DialogContent>
         <DialogActions className="px-4 pb-3">
           <MuiButton
             onClick={() => setShowClearDialog(false)}
-            sx={{ textTransform: 'none', color: '#6b7280' }}
+            sx={{ textTransform: 'none', color: 'rgba(255,255,255,0.6)', borderRadius: 2.5 }}
           >
             Cancel
           </MuiButton>
@@ -1156,7 +1202,7 @@ const Chat = () => {
             onClick={handleConfirmClearChat}
             variant="contained"
             color="error"
-            sx={{ textTransform: 'none', borderRadius: 2 }}
+            sx={{ textTransform: 'none', borderRadius: 2.5, fontWeight: 700 }}
           >
             Clear Chat
           </MuiButton>
@@ -1168,28 +1214,40 @@ const Chat = () => {
         open={Boolean(deleteDialogData)}
         onClose={() => setDeleteDialogData(null)}
         PaperProps={{
-          sx: { borderRadius: 3, p: 1 },
+          sx: {
+            borderRadius: 4,
+            p: 1,
+            backgroundColor: 'rgba(17, 20, 38, 0.95)',
+            backdropFilter: 'blur(24px)',
+            color: '#fff',
+            border: '1px solid rgba(255,255,255,0.14)',
+          },
         }}
       >
-        <DialogTitle className="font-bold text-gray-900">
+        <DialogTitle className="font-bold text-white">
           Delete Message?
         </DialogTitle>
         <DialogContent>
-          <p className="text-sm text-gray-600">
+          <p className="text-sm text-white/70">
             Do you want to delete this message?
           </p>
         </DialogContent>
         <DialogActions className="px-4 pb-3 flex-col sm:flex-row space-y-2 sm:space-y-0 sm:space-x-2">
           <MuiButton
             onClick={() => setDeleteDialogData(null)}
-            sx={{ textTransform: 'none', color: '#6b7280' }}
+            sx={{ textTransform: 'none', color: 'rgba(255,255,255,0.6)', borderRadius: 2.5 }}
           >
             Cancel
           </MuiButton>
           <MuiButton
             onClick={() => confirmDeleteMessage(false)}
             variant="outlined"
-            sx={{ textTransform: 'none', borderRadius: 2 }}
+            sx={{
+              textTransform: 'none',
+              borderRadius: 2.5,
+              color: '#fff',
+              borderColor: 'rgba(255,255,255,0.25)',
+            }}
           >
             Delete for Me
           </MuiButton>
@@ -1198,7 +1256,7 @@ const Chat = () => {
               onClick={() => confirmDeleteMessage(true)}
               variant="contained"
               color="error"
-              sx={{ textTransform: 'none', borderRadius: 2 }}
+              sx={{ textTransform: 'none', borderRadius: 2.5, fontWeight: 700 }}
             >
               Delete for Everyone
             </MuiButton>
@@ -1211,19 +1269,27 @@ const Chat = () => {
         open={inviteModalOpen}
         onClose={() => setInviteModalOpen(false)}
         PaperProps={{
-          sx: { borderRadius: 3, p: 1, maxWidth: 420 },
+          sx: {
+            borderRadius: 4,
+            p: 1,
+            maxWidth: 420,
+            backgroundColor: 'rgba(17, 20, 38, 0.95)',
+            backdropFilter: 'blur(24px)',
+            color: '#fff',
+            border: '1px solid rgba(255,255,255,0.14)',
+          },
         }}
       >
-        <DialogTitle className="font-bold text-gray-900 pb-1">
+        <DialogTitle className="font-bold text-white pb-1">
           Send Chat Invite
         </DialogTitle>
         <DialogContent>
-          <p className="text-xs text-gray-500 mb-3">
-            In Instagram-style messaging, you can chat once{' '}
-            <strong className="text-gray-900">{receiverHandle}</strong> accepts your invite.
+          <p className="text-xs text-white/60 mb-3 leading-relaxed">
+            In private messaging, you can chat once{' '}
+            <strong className="text-white">{receiverHandle}</strong> accepts your invite.
           </p>
           <div className="mb-2">
-            <label className="text-xs font-semibold text-gray-700 block mb-1">
+            <label className="text-xs font-semibold text-white/75 block mb-1.5">
               Introduction note (optional)
             </label>
             <textarea
@@ -1231,14 +1297,14 @@ const Chat = () => {
               value={inviteNote}
               onChange={(e) => setInviteNote(e.target.value)}
               placeholder="Write a friendly note..."
-              className="w-full text-sm border border-gray-200 rounded-xl p-2.5 focus:outline-none focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500"
+              className="w-full text-sm text-white placeholder-white/35 bg-white/[0.07] border border-white/15 rounded-2xl p-3 focus:outline-none focus:ring-2 focus:ring-purple-500/30 focus:border-pink-400/60 transition-all"
             />
           </div>
         </DialogContent>
         <DialogActions className="px-4 pb-3">
           <MuiButton
             onClick={() => setInviteModalOpen(false)}
-            sx={{ textTransform: 'none', color: '#6b7280' }}
+            sx={{ textTransform: 'none', color: 'rgba(255,255,255,0.6)', borderRadius: 2.5 }}
           >
             Cancel
           </MuiButton>
@@ -1248,8 +1314,10 @@ const Chat = () => {
             disabled={isSendingInvite}
             sx={{
               textTransform: 'none',
-              borderRadius: 2,
-              background: 'linear-gradient(to right, #4f46e5, #7c3aed)',
+              borderRadius: 2.5,
+              px: 2.5,
+              fontWeight: 700,
+              background: 'linear-gradient(to right, #6366f1, #a855f7, #ec4899)',
             }}
           >
             {isSendingInvite ? <CircularProgress size={16} sx={{ color: 'white' }} /> : 'Send Invite'}
