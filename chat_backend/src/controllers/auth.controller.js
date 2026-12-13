@@ -1,4 +1,4 @@
-const { Auth } = require("../models");
+const { Auth, Invite } = require("../models");
 const { AuthServices } = require("../service");
 const ErrorResponse = require("../utils/ErrorResponse");
 const asyncHandler = require("../middleware/asyncHandler");
@@ -114,14 +114,50 @@ const getAllUsers = asyncHandler(async (req, res) => {
     const limit = Math.min(100, Math.max(1, parseInt(req.query.limit) || 20));
     const skip = (page - 1) * limit;
 
-    const filter = { _id: { $ne: userId } };
-    if (req.query.search && req.query.search.trim()) {
-        const term = req.query.search.trim().replace(/^@/, '');
-        filter.$or = [
-            { username: { $regex: term, $options: 'i' } },
-            { uniqueId: { $regex: term, $options: 'i' } },
-        ];
+    const rawSearch = typeof req.query.search === 'string'
+        ? req.query.search.trim().replace(/^@/, '')
+        : '';
+
+    // Privacy guard: never expose user directory unless user searches (min 2 chars)
+    if (rawSearch.length < 2) {
+        return res.status(200).json({
+            success: true,
+            data: [],
+            currentPage: page,
+            totalPages: 0,
+            totalItems: 0,
+            limit,
+        });
     }
+
+    // Escape regex special characters so symbols like "." don't match all users
+    const escapedTerm = rawSearch.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+
+    // Exclude users who blocked the current user
+    const blockedByOthers = await Invite.find({
+        status: 'blocked',
+        $or: [
+            { senderId: userId, blockedBy: { $ne: userId } },
+            { receiverId: userId, blockedBy: { $ne: userId } },
+        ],
+    })
+        .select('senderId receiverId')
+        .lean();
+
+    const excludedIds = [
+        userId,
+        ...blockedByOthers.map((inv) =>
+            String(inv.senderId) === String(userId) ? inv.receiverId : inv.senderId
+        ),
+    ];
+
+    const filter = {
+        _id: { $nin: excludedIds },
+        $or: [
+            { username: { $regex: escapedTerm, $options: 'i' } },
+            { uniqueId: { $regex: escapedTerm, $options: 'i' } },
+        ],
+    };
 
     // High performance lean projection: strictly hides email, phone, name
     const users = await Auth.find(filter)

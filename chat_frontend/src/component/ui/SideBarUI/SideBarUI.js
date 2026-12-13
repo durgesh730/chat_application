@@ -13,6 +13,7 @@ import PersonSearchOutlinedIcon from '@mui/icons-material/PersonSearchOutlined';
 import CheckIcon from '@mui/icons-material/Check';
 import CloseIcon from '@mui/icons-material/Close';
 import SendIcon from '@mui/icons-material/Send';
+import BlockIcon from '@mui/icons-material/Block';
 
 import {
   Drawer,
@@ -28,7 +29,7 @@ import ProfileUI from '../profileUI.js/ProfileUI';
 import { getSoundEnabled, setSoundEnabled } from '../../../helper/sound';
 
 export default function SideDrawer({ onSelectContact }) {
-  const { state, isLoading } = useGetAllUser();
+  const { state, isLoading, setParams } = useGetAllUser();
   const { setReceiver, receiver, user, logout } = useAuth();
   const {
     isUserOnline,
@@ -36,11 +37,17 @@ export default function SideDrawer({ onSelectContact }) {
     resetUnreadForUser,
     recentConversations,
     pendingInvites,
+    connectedUsers,
+    connectionsLoading,
     connectedUserIds,
+    blockedUsers,
+    blockedUserIds,
     sendInvite,
     respondInvite,
+    unblockUser,
     fetchPendingInvites,
     fetchConnectedUsers,
+    fetchBlockedUsers,
   } = useSocket();
 
   const [activeTab, setActiveTab] = useState('chats'); // 'chats' | 'requests' | 'discover'
@@ -56,7 +63,48 @@ export default function SideDrawer({ onSelectContact }) {
   useEffect(() => {
     fetchPendingInvites();
     fetchConnectedUsers();
-  }, [fetchPendingInvites, fetchConnectedUsers]);
+    fetchBlockedUsers();
+  }, [fetchPendingInvites, fetchConnectedUsers, fetchBlockedUsers]);
+
+  // Debounced server-side search ONLY when in Discover tab and query >= 2 chars
+  const cleanDiscoverQuery = search.trim().replace(/^@/, '');
+  useEffect(() => {
+    if (activeTab !== 'discover' || cleanDiscoverQuery.length < 2) {
+      setParams((prev) => (prev.search ? { ...prev, search: '' } : prev));
+      return;
+    }
+
+    const timer = setTimeout(() => {
+      setParams((prev) => ({
+        ...prev,
+        page: 1,
+        search: cleanDiscoverQuery,
+      }));
+    }, 280);
+
+    return () => clearTimeout(timer);
+  }, [activeTab, cleanDiscoverQuery, setParams]);
+
+  const handleSearchChange = (e) => {
+    const val = e.target.value;
+    setSearch(val);
+
+    const q = val.trim().toLowerCase().replace(/^@/, '');
+    if (q.length >= 2 && activeTab !== 'discover') {
+      const matchesConnectedChat =
+        Array.isArray(connectedUsers) &&
+        connectedUsers.some((item) => {
+          if (blockedUserIds.has(String(item._id))) return false;
+          const username = (item.username || '').toLowerCase();
+          const uniqueId = (item.uniqueId || '').toLowerCase();
+          return username.includes(q) || uniqueId.includes(q);
+        });
+
+      if (!matchesConnectedChat) {
+        setActiveTab('discover');
+      }
+    }
+  };
 
   const handleToggleSound = () => {
     const nextState = !soundOn;
@@ -110,11 +158,30 @@ export default function SideDrawer({ onSelectContact }) {
     }
   };
 
-  // 1. Accepted Chats list
+  const handleBlockInvite = async (inviteId) => {
+    try {
+      await respondInvite(inviteId, 'block');
+      fetchPendingInvites();
+      fetchBlockedUsers();
+    } catch (err) {
+      alert(err.message || 'Error blocking user');
+    }
+  };
+
+  const handleUnblockUser = async (targetUserId) => {
+    try {
+      await unblockUser(targetUserId);
+      fetchBlockedUsers();
+    } catch (err) {
+      alert(err.message || 'Error unblocking user');
+    }
+  };
+
+  // 1. Accepted Chats list (sourced directly from /invite/connections)
   const acceptedChatUsers = useMemo(() => {
-    if (!state?.data) return [];
-    return state.data
-      .filter((item) => connectedUserIds.has(String(item._id)))
+    if (!Array.isArray(connectedUsers)) return [];
+    return connectedUsers
+      .filter((item) => !blockedUserIds.has(String(item._id)))
       .filter((item) => {
         const query = search.toLowerCase().replace(/^@/, '');
         if (!query) return true;
@@ -131,21 +198,13 @@ export default function SideDrawer({ onSelectContact }) {
           : 0;
         return timeB - timeA;
       });
-  }, [state?.data, connectedUserIds, search, recentConversations]);
+  }, [connectedUsers, blockedUserIds, search, recentConversations]);
 
-  // 2. Discover Users list (users not yet connected)
+  // 2. Discover Users list (ONLY populated after user searches)
   const discoverUsers = useMemo(() => {
-    if (!state?.data) return [];
-    const query = search.toLowerCase().replace(/^@/, '');
-    return state.data.filter((item) => {
-      if (query) {
-        const username = (item.username || '').toLowerCase();
-        const uniqueId = (item.uniqueId || '').toLowerCase();
-        return username.includes(query) || uniqueId.includes(query);
-      }
-      return true;
-    });
-  }, [state?.data, search]);
+    if (cleanDiscoverQuery.length < 2 || !Array.isArray(state?.data)) return [];
+    return state.data;
+  }, [state?.data, cleanDiscoverQuery]);
 
   const formatMessageTime = (dateString) => {
     if (!dateString) return '';
@@ -252,12 +311,12 @@ export default function SideDrawer({ onSelectContact }) {
       <div className="shrink-0 px-3.5 pt-3 pb-2">
         <SearchInput
           search={search}
-          onchange={(e) => setSearch(e.target.value)}
+          onchange={handleSearchChange}
           onClear={() => setSearch('')}
           placeholder={
             activeTab === 'discover'
               ? 'Search unique ID or @username...'
-              : 'Search'
+              : 'Search @username, ID, or chats...'
           }
         />
       </div>
@@ -321,14 +380,14 @@ export default function SideDrawer({ onSelectContact }) {
 
       {/* Tab Contents */}
       <div className="flex-1 min-h-0 overflow-y-auto px-2.5 pb-4">
-        {isLoading ? (
-          <div className="flex flex-col items-center justify-center h-48 space-y-2.5 text-white/45 animate-fade-in">
-            <div className="w-7 h-7 border-2 border-pink-400 border-t-transparent rounded-full animate-spin" />
-            <span className="text-xs font-medium">Loading conversations...</span>
-          </div>
-        ) : activeTab === 'chats' ? (
+        {activeTab === 'chats' ? (
           /* TAB 1: ACCEPTED CHATS */
-          acceptedChatUsers.length === 0 ? (
+          connectionsLoading ? (
+            <div className="flex flex-col items-center justify-center h-48 space-y-2.5 text-white/45 animate-fade-in">
+              <div className="w-7 h-7 border-2 border-pink-400 border-t-transparent rounded-full animate-spin" />
+              <span className="text-xs font-medium">Loading conversations...</span>
+            </div>
+          ) : acceptedChatUsers.length === 0 ? (
             <div className="text-center py-12 px-4 text-white/50 animate-fade-up">
               <div className="w-14 h-14 bg-white/[0.08] border border-white/10 text-pink-300 rounded-2xl flex items-center justify-center mx-auto mb-3">
                 <ChatBubbleOutlineIcon sx={{ fontSize: 26 }} />
@@ -444,97 +503,186 @@ export default function SideDrawer({ onSelectContact }) {
                   </li>
                 );
               })}
+
+              {cleanDiscoverQuery.length >= 2 && (
+                <li className="pt-1">
+                  <button
+                    type="button"
+                    onClick={() => setActiveTab('discover')}
+                    className="w-full py-2.5 px-3 rounded-xl bg-white/[0.06] hover:bg-white/[0.12] border border-white/10 text-xs font-semibold text-sky-300 hover:text-sky-200 flex items-center justify-center gap-1.5 transition-all"
+                  >
+                    <PersonSearchOutlinedIcon sx={{ fontSize: 15 }} />
+                    <span>Find other users matching &ldquo;{search.trim()}&rdquo; in Discover</span>
+                  </button>
+                </li>
+              )}
             </ul>
           )
         ) : activeTab === 'requests' ? (
-          /* TAB 2: INCOMING CHAT INVITES */
-          pendingInvites.length === 0 ? (
-            <div className="text-center py-12 px-4 text-white/50 animate-fade-up">
-              <div className="w-14 h-14 bg-white/[0.07] border border-white/10 text-white/50 rounded-2xl flex items-center justify-center mx-auto mb-3">
-                <MarkEmailUnreadOutlinedIcon sx={{ fontSize: 26 }} />
-              </div>
-              <p className="text-sm font-bold text-white">No message requests</p>
-              <p className="text-xs mt-1 text-white/50 leading-relaxed">
-                When someone wants to start a 1-on-1 chat with you, their invite will appear here.
-              </p>
-            </div>
-          ) : (
-            <div className="space-y-2.5 mt-1">
-              <span className="text-[11px] font-bold text-white/45 uppercase tracking-wider px-2 block">
-                Pending Invites ({pendingInvites.length})
-              </span>
-              {pendingInvites.map((invite, idx) => {
-                const sender = invite.senderId;
-                const handle = sender?.username
-                  ? `@${sender.username.replace(/^@/, '')}`
-                  : `@user_${sender?._id ? String(sender._id).slice(-6) : 'anonymous'}`;
-                const uid = sender?.uniqueId || (sender?._id ? `u_${String(sender._id).slice(-8)}` : '');
-
-                return (
-                  <div
-                    key={invite._id}
-                    style={{ animationDelay: `${idx * 45}ms` }}
-                    className="p-3.5 bg-white/[0.07] border border-white/10 rounded-2xl space-y-2.5 hover:bg-white/[0.11] transition-all animate-fade-up backdrop-blur-md"
-                  >
-                    <div className="flex items-center space-x-3">
-                      <img
-                        src={
-                          sender?.profile_image ||
-                          `https://ui-avatars.com/api/?background=6366f1&color=fff&size=128&rounded=true&name=${encodeURIComponent(handle)}`
-                        }
-                        alt={handle}
-                        className="w-11 h-11 rounded-full object-cover ring-1 ring-white/20"
-                      />
-                      <div className="min-w-0 flex-1">
-                        <span className="text-sm font-bold text-white block truncate">
-                          {handle}
-                        </span>
-                        <span className="text-[11px] font-mono text-white/45 block truncate">
-                          {uid}
-                        </span>
-                      </div>
-                    </div>
-
-                    <p className="text-xs text-white/75 bg-black/25 border border-white/10 p-2.5 rounded-xl italic">
-                      &ldquo;{invite.message || 'Wants to start a chat with you'}&rdquo;
-                    </p>
-
-                    <div className="flex space-x-2 pt-0.5">
-                      <button
-                        type="button"
-                        onClick={() => handleAcceptInvite(invite._id, sender)}
-                        className="flex-1 py-2 px-3 bg-gradient-to-r from-indigo-500 via-purple-500 to-pink-500 text-white rounded-xl text-xs font-bold shadow-md shadow-purple-500/25 hover:opacity-95 flex items-center justify-center space-x-1 transition-all"
-                      >
-                        <CheckIcon sx={{ fontSize: 15 }} />
-                        <span>Accept</span>
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => handleRejectInvite(invite._id)}
-                        className="py-2 px-3 bg-white/[0.08] text-white/75 hover:text-rose-300 hover:bg-rose-500/20 rounded-xl text-xs font-semibold flex items-center justify-center space-x-1 transition-colors"
-                      >
-                        <CloseIcon sx={{ fontSize: 15 }} />
-                        <span>Decline</span>
-                      </button>
-                    </div>
-                  </div>
-                );
-              })}
-            </div>
-          )
-        ) : (
-          /* TAB 3: DISCOVER & SEND INVITES */
-          <div className="space-y-2 mt-1">
-            <span className="text-[11px] font-bold text-white/45 uppercase tracking-wider px-2 block">
-              Find Users ({discoverUsers.length})
-            </span>
-            {discoverUsers.length === 0 ? (
-              <div className="text-center py-10 px-4 text-white/45 text-xs animate-fade-in">
-                No users found matching &ldquo;{search}&rdquo;
+          /* TAB 2: INCOMING CHAT INVITES + BLOCKED USERS */
+          <div className="space-y-4 mt-1">
+            {pendingInvites.length === 0 ? (
+              <div className="text-center py-10 px-4 text-white/50 animate-fade-up">
+                <div className="w-14 h-14 bg-white/[0.07] border border-white/10 text-white/50 rounded-2xl flex items-center justify-center mx-auto mb-3">
+                  <MarkEmailUnreadOutlinedIcon sx={{ fontSize: 26 }} />
+                </div>
+                <p className="text-sm font-bold text-white">No message requests</p>
+                <p className="text-xs mt-1 text-white/50 leading-relaxed">
+                  When someone wants to start a 1-on-1 chat with you, their invite will appear here.
+                </p>
               </div>
             ) : (
-              discoverUsers.map((item, idx) => {
+              <div className="space-y-2.5">
+                <span className="text-[11px] font-bold text-white/45 uppercase tracking-wider px-2 block">
+                  Pending Invites ({pendingInvites.length})
+                </span>
+                {pendingInvites.map((invite, idx) => {
+                  const sender = invite.senderId;
+                  const handle = sender?.username
+                    ? `@${sender.username.replace(/^@/, '')}`
+                    : `@user_${sender?._id ? String(sender._id).slice(-6) : 'anonymous'}`;
+                  const uid = sender?.uniqueId || (sender?._id ? `u_${String(sender._id).slice(-8)}` : '');
+
+                  return (
+                    <div
+                      key={invite._id}
+                      style={{ animationDelay: `${idx * 45}ms` }}
+                      className="p-3.5 bg-white/[0.07] border border-white/10 rounded-2xl space-y-2.5 hover:bg-white/[0.11] transition-all animate-fade-up backdrop-blur-md"
+                    >
+                      <div className="flex items-center space-x-3">
+                        <img
+                          src={
+                            sender?.profile_image ||
+                            `https://ui-avatars.com/api/?background=6366f1&color=fff&size=128&rounded=true&name=${encodeURIComponent(handle)}`
+                          }
+                          alt={handle}
+                          className="w-11 h-11 rounded-full object-cover ring-1 ring-white/20"
+                        />
+                        <div className="min-w-0 flex-1">
+                          <span className="text-sm font-bold text-white block truncate">
+                            {handle}
+                          </span>
+                          <span className="text-[11px] font-mono text-white/45 block truncate">
+                            {uid}
+                          </span>
+                        </div>
+                      </div>
+
+                      <p className="text-xs text-white/75 bg-black/25 border border-white/10 p-2.5 rounded-xl italic">
+                        &ldquo;{invite.message || 'Wants to start a chat with you'}&rdquo;
+                      </p>
+
+                      <div className="flex space-x-2 pt-0.5">
+                        <button
+                          type="button"
+                          onClick={() => handleAcceptInvite(invite._id, sender)}
+                          className="flex-1 py-2 px-3 bg-gradient-to-r from-indigo-500 via-purple-500 to-pink-500 text-white rounded-xl text-xs font-bold shadow-md shadow-purple-500/25 hover:opacity-95 flex items-center justify-center space-x-1 transition-all"
+                        >
+                          <CheckIcon sx={{ fontSize: 15 }} />
+                          <span>Accept</span>
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => handleRejectInvite(invite._id)}
+                          className="py-2 px-3 bg-white/[0.08] text-white/75 hover:text-rose-300 hover:bg-rose-500/20 rounded-xl text-xs font-semibold flex items-center justify-center space-x-1 transition-colors"
+                        >
+                          <CloseIcon sx={{ fontSize: 15 }} />
+                          <span>Decline</span>
+                        </button>
+                        <Tooltip title="Block user" arrow>
+                          <button
+                            type="button"
+                            onClick={() => handleBlockInvite(invite._id)}
+                            className="p-2 bg-white/[0.08] text-amber-300/80 hover:text-white hover:bg-amber-500/30 rounded-xl transition-colors"
+                          >
+                            <BlockIcon sx={{ fontSize: 15 }} />
+                          </button>
+                        </Tooltip>
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+            )}
+
+            {/* Blocked Users Section */}
+            {blockedUsers.length > 0 && (
+              <div className="space-y-2 pt-2 border-t border-white/10">
+                <span className="text-[11px] font-bold text-amber-300/75 uppercase tracking-wider px-2 block">
+                  Blocked Users ({blockedUsers.length})
+                </span>
+                {blockedUsers.map((bUser) => {
+                  const handle = bUser.username
+                    ? `@${bUser.username.replace(/^@/, '')}`
+                    : `@user_${String(bUser._id).slice(-6)}`;
+                  const uid = bUser.uniqueId || `u_${String(bUser._id).slice(-8)}`;
+                  return (
+                    <div
+                      key={bUser._id}
+                      className="p-3 bg-white/[0.05] border border-white/10 rounded-2xl flex items-center justify-between space-x-3"
+                    >
+                      <div className="flex items-center space-x-2.5 min-w-0">
+                        <img
+                          src={
+                            bUser?.profile_image ||
+                            `https://ui-avatars.com/api/?background=6366f1&color=fff&size=128&rounded=true&name=${encodeURIComponent(handle)}`
+                          }
+                          alt={handle}
+                          className="w-10 h-10 rounded-full object-cover opacity-70"
+                        />
+                        <div className="min-w-0">
+                          <span className="text-xs font-bold text-white/85 block truncate">
+                            {handle}
+                          </span>
+                          <span className="text-[10px] font-mono text-white/40 block truncate">
+                            {uid}
+                          </span>
+                        </div>
+                      </div>
+                      <button
+                        type="button"
+                        onClick={() => handleUnblockUser(bUser._id)}
+                        className="py-1.5 px-3 bg-emerald-500/20 hover:bg-emerald-500/35 border border-emerald-400/30 text-emerald-200 rounded-xl text-[11px] font-bold transition-colors shrink-0"
+                      >
+                        Unblock
+                      </button>
+                    </div>
+                  );
+                })}
+              </div>
+            )}
+          </div>
+        ) : (
+          /* TAB 3: DISCOVER & SEND INVITES (SEARCH-ONLY FOR PRIVACY) */
+          <div className="space-y-2 mt-1">
+            {cleanDiscoverQuery.length < 2 ? (
+              <div className="text-center py-12 px-4 text-white/50 animate-fade-up">
+                <div className="w-14 h-14 bg-white/[0.07] border border-white/10 text-sky-300 rounded-2xl flex items-center justify-center mx-auto mb-3">
+                  <PersonSearchOutlinedIcon sx={{ fontSize: 26 }} />
+                </div>
+                <p className="text-sm font-bold text-white">Search to Find Users</p>
+                <p className="text-xs mt-1.5 text-white/50 max-w-[230px] mx-auto leading-relaxed">
+                  For privacy, new accounts stay hidden until you search by their <strong className="text-white/80">@username</strong> or Unique ID (at least 2 characters).
+                </p>
+              </div>
+            ) : isLoading ? (
+              <div className="flex flex-col items-center justify-center h-40 space-y-2.5 text-white/45 animate-fade-in">
+                <div className="w-6 h-6 border-2 border-pink-400 border-t-transparent rounded-full animate-spin" />
+                <span className="text-xs font-medium">Searching accounts...</span>
+              </div>
+            ) : (
+              <>
+                <span className="text-[11px] font-bold text-white/45 uppercase tracking-wider px-2 block">
+                  Matching Users ({discoverUsers.length})
+                </span>
+                {discoverUsers.length === 0 ? (
+                  <div className="text-center py-10 px-4 text-white/45 text-xs animate-fade-in">
+                    No account found matching &ldquo;{search}&rdquo;
+                  </div>
+                ) : (
+                  discoverUsers.map((item, idx) => {
                 const isConnected = connectedUserIds.has(String(item._id));
+                const isBlocked = blockedUserIds.has(String(item._id));
                 const isSelected = Boolean(receiver?._id && String(receiver._id) === String(item._id));
                 const online = isUserOnline(item._id);
                 const handle = item.username
@@ -578,7 +726,15 @@ export default function SideDrawer({ onSelectContact }) {
                       </div>
                     </div>
 
-                    {isConnected ? (
+                    {isBlocked ? (
+                      <button
+                        type="button"
+                        onClick={() => handleUnblockUser(item._id)}
+                        className="py-1.5 px-3 bg-emerald-500/20 hover:bg-emerald-500/35 border border-emerald-400/30 text-emerald-200 rounded-xl text-xs font-bold transition-colors shrink-0"
+                      >
+                        Unblock
+                      </button>
+                    ) : isConnected ? (
                       <button
                         type="button"
                         onClick={() => {
@@ -602,6 +758,8 @@ export default function SideDrawer({ onSelectContact }) {
                   </div>
                 );
               })
+            )}
+              </>
             )}
           </div>
         )}

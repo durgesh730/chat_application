@@ -21,7 +21,7 @@ const EMOJI_CATEGORIES = [
 
 export const QUICK_REACTIONS = ['❤️', '👍', '😂', '😮', '😢', '🔥'];
 
-const EmojiPicker = ({ onSelectEmoji, onClose }) => {
+const EmojiPicker = ({ onSelectEmoji, onSwitchToStickers, onClose }) => {
   const [selectedCategory, setSelectedCategory] = useState(0);
   const [search, setSearch] = useState('');
 
@@ -30,11 +30,22 @@ const EmojiPicker = ({ onSelectEmoji, onClose }) => {
     : EMOJI_CATEGORIES[selectedCategory].emojis;
 
   return (
-    <div className="absolute bottom-20 left-3 z-50 w-72 sm:w-80 bg-slate-950/90 backdrop-blur-2xl rounded-3xl shadow-2xl shadow-black/60 border border-white/15 p-3.5 animate-pop-in text-white">
-      <div className="flex items-center justify-between pb-2 border-b border-white/10 mb-2">
-        <span className="text-xs font-semibold text-white/60 uppercase tracking-wider">
-          Emojis
-        </span>
+    <div className="absolute bottom-20 left-3 z-50 w-80 sm:w-[360px] bg-slate-950/90 backdrop-blur-2xl rounded-3xl shadow-2xl shadow-black/60 border border-white/15 p-3.5 animate-pop-in text-white">
+      <div className="flex items-center justify-between pb-2.5 border-b border-white/10 mb-2.5">
+        <div className="flex items-center gap-1 bg-white/[0.06] p-1 rounded-xl border border-white/10">
+          <span className="px-3 py-1 rounded-lg text-xs font-bold bg-white/15 text-white shadow-xs">
+            😊 Emoji
+          </span>
+          {onSwitchToStickers && (
+            <button
+              type="button"
+              onClick={onSwitchToStickers}
+              className="px-3 py-1 rounded-lg text-xs font-semibold text-white/60 hover:text-white transition-colors"
+            >
+              💟 Stickers
+            </button>
+          )}
+        </div>
         <button
           onClick={onClose}
           type="button"
@@ -74,7 +85,7 @@ const EmojiPicker = ({ onSelectEmoji, onClose }) => {
             onClick={() => {
               onSelectEmoji(emoji);
             }}
-            className="w-9 h-9 flex items-center justify-center text-xl rounded-lg hover:bg-white/15 hover:scale-125 transition-transform"
+            className="w-9 h-9 flex items-center justify-center text-2xl rounded-lg hover:bg-white/15 hover:scale-125 transition-transform"
           >
             {emoji}
           </button>

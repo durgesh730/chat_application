@@ -18,7 +18,12 @@ export const SocketProvider = ({ children }) => {
   const [unreadCounts, setUnreadCounts] = useState({});
   const [recentConversations, setRecentConversations] = useState({});
   const [pendingInvites, setPendingInvites] = useState([]);
+  const [connectedUsers, setConnectedUsers] = useState([]);
+  const [connectionsLoading, setConnectionsLoading] = useState(true);
   const [connectedUserIds, setConnectedUserIds] = useState(new Set());
+  const [blockedUsers, setBlockedUsers] = useState([]);
+
+  const blockedUserIds = new Set(blockedUsers.map((u) => String(u._id)));
 
   // Fetch pending chat invites
   const fetchPendingInvites = useCallback(() => {
@@ -42,12 +47,31 @@ export const SocketProvider = ({ children }) => {
       .get('/invite/connections')
       .then((res) => {
         if (res.data?.success && Array.isArray(res.data.data)) {
+          setConnectedUsers(res.data.data);
           const ids = new Set(res.data.data.map((u) => String(u._id)));
           setConnectedUserIds(ids);
         }
       })
       .catch((err) => {
         console.log('[Socket] Connected users fetch error:', err.message);
+      })
+      .finally(() => {
+        setConnectionsLoading(false);
+      });
+  }, []);
+
+  // Fetch users blocked by current user
+  const fetchBlockedUsers = useCallback(() => {
+    if (!userRef.current?._id) return;
+    fetcher
+      .get('/invite/blocked')
+      .then((res) => {
+        if (res.data?.success && Array.isArray(res.data.data)) {
+          setBlockedUsers(res.data.data);
+        }
+      })
+      .catch((err) => {
+        console.log('[Socket] Blocked users fetch error:', err.message);
       });
   }, []);
 
@@ -101,14 +125,59 @@ export const SocketProvider = ({ children }) => {
     socket.on('chatInviteAccepted', ({ invite, partner }) => {
       const partnerId = String(partner?._id || partner);
       setConnectedUserIds((prev) => new Set([...prev, partnerId]));
+      if (partner && typeof partner === 'object' && partner._id) {
+        setConnectedUsers((prev) =>
+          prev.some((u) => String(u._id) === partnerId) ? prev : [partner, ...prev]
+        );
+      } else {
+        fetchConnectedUsers();
+      }
       setPendingInvites((prev) => prev.filter((i) => i._id !== invite._id));
       playIncomingMessageSound();
+    });
+
+    // Listen for block / unblock events on either side
+    socket.on('userBlocked', ({ partnerId }) => {
+      const pid = String(partnerId);
+      setConnectedUsers((prev) => prev.filter((u) => String(u._id) !== pid));
+      setConnectedUserIds((prev) => {
+        const next = new Set(prev);
+        next.delete(pid);
+        return next;
+      });
+      setPendingInvites((prev) =>
+        prev.filter((i) => String(i.senderId?._id || i.senderId) !== pid)
+      );
+      fetchBlockedUsers();
+    });
+
+    socket.on('userUnblocked', ({ partnerId }) => {
+      const pid = String(partnerId);
+      setBlockedUsers((prev) => prev.filter((u) => String(u._id) !== pid));
+    });
+
+    // Listen for dual-side chat deletion to clear sidebar preview & unreads
+    socket.on('chatCleared', ({ clearedBy, partnerId }) => {
+      const me = userRef.current?._id ? String(userRef.current._id) : null;
+      const otherId = String(clearedBy) === me ? String(partnerId) : String(clearedBy);
+      if (otherId) {
+        setRecentConversations((prev) => {
+          const copy = { ...prev };
+          delete copy[otherId];
+          return copy;
+        });
+        setUnreadCounts((prev) => {
+          const copy = { ...prev };
+          delete copy[otherId];
+          return copy;
+        });
+      }
     });
 
     return () => {
       socket.disconnect();
     };
-  }, []);
+  }, [fetchBlockedUsers, fetchConnectedUsers]);
 
   // When user signs in, register socket and fetch conversation summaries & invites
   useEffect(() => {
@@ -120,6 +189,7 @@ export const SocketProvider = ({ children }) => {
     if (user?._id) {
       fetchPendingInvites();
       fetchConnectedUsers();
+      fetchBlockedUsers();
 
       fetcher
         .get('/message/conversations')
@@ -132,7 +202,11 @@ export const SocketProvider = ({ children }) => {
               map[partnerId] = {
                 lastMessage:
                   conv.lastMessage ||
-                  (conv.lastMessageType === 'image' ? '📷 Photo' : 'Attachment'),
+                  (conv.lastMessageType === 'image'
+                    ? '📷 Photo'
+                    : conv.lastMessageType === 'sticker'
+                    ? '🎨 Sticker'
+                    : 'Attachment'),
                 lastMessageTime: conv.lastMessageTime,
                 lastMessageType: conv.lastMessageType,
                 lastSenderId: conv.lastSenderId,
@@ -149,7 +223,7 @@ export const SocketProvider = ({ children }) => {
           console.log('[Socket] Initial conversation sync:', err.message);
         });
     }
-  }, [user?._id, fetchPendingInvites, fetchConnectedUsers]);
+  }, [user?._id, fetchPendingInvites, fetchConnectedUsers, fetchBlockedUsers]);
 
   // Global message notification handler
   useEffect(() => {
@@ -165,7 +239,11 @@ export const SocketProvider = ({ children }) => {
         [String(senderId)]: {
           lastMessage:
             message.message ||
-            (message.messageType === 'image' ? '📷 Photo' : 'Attachment'),
+            (message.messageType === 'image'
+              ? '📷 Photo'
+              : message.messageType === 'sticker'
+              ? '🎨 Sticker'
+              : 'Attachment'),
           lastMessageTime: message.createdAt || message.timestamp || new Date().toISOString(),
           lastMessageType: message.messageType,
           lastSenderId: senderId,
@@ -241,7 +319,7 @@ export const SocketProvider = ({ children }) => {
     [user?._id]
   );
 
-  // Respond to invite helper (accept / reject)
+  // Respond to invite helper (accept / reject / block)
   const respondInvite = useCallback(
     (inviteId, action) => {
       return new Promise((resolve, reject) => {
@@ -263,8 +341,61 @@ export const SocketProvider = ({ children }) => {
                 if (partnerId) {
                   setConnectedUserIds((prev) => new Set([...prev, String(partnerId)]));
                 }
+              } else if (action === 'block') {
+                fetchBlockedUsers();
               }
               setPendingInvites((prev) => prev.filter((i) => i._id !== inviteId));
+              resolve(response?.data);
+            }
+          }
+        );
+      });
+    },
+    [user?._id, fetchBlockedUsers]
+  );
+
+  // Block a user helper
+  const blockUser = useCallback(
+    (targetUserId) => {
+      return new Promise((resolve, reject) => {
+        if (!socketRef.current || !user?._id) {
+          return reject(new Error('Socket not connected'));
+        }
+
+        socketRef.current.emit(
+          'blockUser',
+          { userId: user._id, targetUserId },
+          (response) => {
+            if (response?.error) {
+              reject(new Error(response.error));
+            } else {
+              fetchBlockedUsers();
+              fetchConnectedUsers();
+              resolve(response?.data);
+            }
+          }
+        );
+      });
+    },
+    [user?._id, fetchBlockedUsers, fetchConnectedUsers]
+  );
+
+  // Unblock a user helper
+  const unblockUser = useCallback(
+    (targetUserId) => {
+      return new Promise((resolve, reject) => {
+        if (!socketRef.current || !user?._id) {
+          return reject(new Error('Socket not connected'));
+        }
+
+        socketRef.current.emit(
+          'unblockUser',
+          { userId: user._id, targetUserId },
+          (response) => {
+            if (response?.error) {
+              reject(new Error(response.error));
+            } else {
+              setBlockedUsers((prev) => prev.filter((u) => String(u._id) !== String(targetUserId)));
               resolve(response?.data);
             }
           }
@@ -290,10 +421,17 @@ export const SocketProvider = ({ children }) => {
         pendingInvites,
         pendingInvitesCount: pendingInvites.length,
         fetchPendingInvites,
+        connectedUsers,
+        connectionsLoading,
         connectedUserIds,
         fetchConnectedUsers,
+        blockedUsers,
+        blockedUserIds,
+        fetchBlockedUsers,
         sendInvite,
         respondInvite,
+        blockUser,
+        unblockUser,
       }}
     >
       {children}

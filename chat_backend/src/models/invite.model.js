@@ -24,6 +24,11 @@ const inviteSchema = new mongoose.Schema({
     default: 'Sent you a chat invite',
     maxlength: 250,
   },
+  blockedBy: {
+    type: mongoose.Schema.Types.ObjectId,
+    ref: 'user',
+    default: null,
+  },
 }, {
   timestamps: true,
 });

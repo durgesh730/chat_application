@@ -75,16 +75,17 @@ export const useRegister = () => {
 
 
 export const useGetAllUser = () => {
-    const [state, setState] = useState(null);
-    const [isLoading, setIsLoading] = useState(true)
+    const [state, setState] = useState({ success: true, data: [] });
+    const [isLoading, setIsLoading] = useState(false)
     const [refetchCounter, setRefetchCounter] = useState(0);
     const [params, setParams] = useState({
         page: 1,
-        limit: 10,
+        limit: 20,
+        search: '',
     })
 
     const setPage = (page) => {
-        setParams({ ...params, page: page })
+        setParams((prev) => ({ ...prev, page }))
     }
 
     const refetch = () => {
@@ -92,18 +93,35 @@ export const useGetAllUser = () => {
     }
 
     useEffect(() => {
+        const cleanSearch = (params.search || '').trim().replace(/^@/, '')
+        if (cleanSearch.length < 2) {
+            setState({ success: true, data: [] })
+            setIsLoading(false)
+            return
+        }
+
+        let cancelled = false
+        setIsLoading(true)
         fetcher.get('/auth/get_all_users', { params })
             .then((res) => {
-                setState({
-                    ...res.data
-                })
+                if (!cancelled) {
+                    setState({
+                        ...res.data
+                    })
+                }
             })
             .catch((err) => {
                 console.log(err)
             })
             .finally(() => {
-                setIsLoading(false)
+                if (!cancelled) {
+                    setIsLoading(false)
+                }
             })
+
+        return () => {
+            cancelled = true
+        }
     }, [params, refetchCounter])
 
     return {

@@ -3,6 +3,7 @@ import { useAuth } from '../context/AuthContext';
 import { useSocket } from '../context/SocketContext';
 import Message from '../features/Message';
 import EmojiPicker from '../component/custom/EmojiPicker';
+import StickerPicker from '../component/custom/StickerPicker';
 import AiWritingAssistant from '../component/custom/AiWritingAssistant';
 import AiReplySuggestions from '../component/custom/AiReplySuggestions';
 import ProfileUI from '../component/ui/profileUI.js/ProfileUI';
@@ -16,6 +17,7 @@ import CloseIcon from '@mui/icons-material/Close';
 import InfoOutlinedIcon from '@mui/icons-material/InfoOutlined';
 import SendIcon from '@mui/icons-material/Send';
 import SentimentSatisfiedAltIcon from '@mui/icons-material/SentimentSatisfiedAlt';
+import StyleOutlinedIcon from '@mui/icons-material/StyleOutlined';
 import AttachFileIcon from '@mui/icons-material/AttachFile';
 import KeyboardArrowDownIcon from '@mui/icons-material/KeyboardArrowDown';
 import DeleteSweepIcon from '@mui/icons-material/DeleteSweep';
@@ -24,6 +26,8 @@ import HourglassEmptyIcon from '@mui/icons-material/HourglassEmpty';
 import LockOutlinedIcon from '@mui/icons-material/LockOutlined';
 import AutoAwesomeIcon from '@mui/icons-material/AutoAwesome';
 import QuickreplyOutlinedIcon from '@mui/icons-material/QuickreplyOutlined';
+import BlockIcon from '@mui/icons-material/Block';
+import CheckCircleOutlineIcon from '@mui/icons-material/CheckCircleOutline';
 
 // MUI Components
 import {
@@ -45,6 +49,8 @@ const Chat = () => {
     updateRecentConversation,
     sendInvite,
     respondInvite,
+    blockUser,
+    unblockUser,
     fetchConnectedUsers,
     fetchPendingInvites,
   } = useSocket();
@@ -72,6 +78,7 @@ const Chat = () => {
   const [inputMessage, setInputMessage] = useState('');
   const [isTyping, setIsTyping] = useState(false);
   const [showEmojiPicker, setShowEmojiPicker] = useState(false);
+  const [showStickerPicker, setShowStickerPicker] = useState(false);
   const [showAiAssistant, setShowAiAssistant] = useState(false);
   const [showAiReplies, setShowAiReplies] = useState(false);
   const [openProfileDrawer, setOpenProfileDrawer] = useState(false);
@@ -90,6 +97,8 @@ const Chat = () => {
 
   // Dialogs
   const [showClearDialog, setShowClearDialog] = useState(false);
+  const [showBlockDialog, setShowBlockDialog] = useState(false);
+  const [isBlocking, setIsBlocking] = useState(false);
   const [deleteDialogData, setDeleteDialogData] = useState(null);
 
   // Scroll & UI refs
@@ -132,6 +141,7 @@ const Chat = () => {
     setShowAiAssistant(false);
     setShowAiReplies(false);
     setShowEmojiPicker(false);
+    setShowStickerPicker(false);
 
     fetcher
       .get(`/invite/status/${receiverId}`)
@@ -148,11 +158,11 @@ const Chat = () => {
       });
   }, [receiverId]);
 
-  // Listen for real-time invite acceptance
+  // Listen for real-time invite acceptance & block/unblock events
   useEffect(() => {
     if (!socket || !receiverId) return;
 
-    const handleInviteAccepted = ({ invite, partner }) => {
+    const handleInviteAccepted = ({ partner }) => {
       const partnerId = String(partner?._id || partner);
       if (partnerId === String(receiverId)) {
         setConnectionStatus('accepted');
@@ -162,10 +172,32 @@ const Chat = () => {
       }
     };
 
+    const handleUserBlocked = ({ partnerId, blockedBy }) => {
+      if (String(partnerId) === String(receiverId)) {
+        setConnectionStatus('blocked');
+        setInviteData({
+          status: 'blocked',
+          blockedBy,
+          isBlockedByMe: String(blockedBy) === String(senderId),
+        });
+      }
+    };
+
+    const handleUserUnblocked = ({ partnerId }) => {
+      if (String(partnerId) === String(receiverId)) {
+        setConnectionStatus('none');
+        setInviteData({ status: 'none' });
+      }
+    };
+
     socket.on('chatInviteAccepted', handleInviteAccepted);
+    socket.on('userBlocked', handleUserBlocked);
+    socket.on('userUnblocked', handleUserUnblocked);
 
     return () => {
       socket.off('chatInviteAccepted', handleInviteAccepted);
+      socket.off('userBlocked', handleUserBlocked);
+      socket.off('userUnblocked', handleUserUnblocked);
     };
   }, [socket, receiverId, senderId, fetchConnectedUsers]);
 
@@ -285,8 +317,14 @@ const Chat = () => {
       }
     };
 
-    const handleChatCleared = () => {
-      setMessages([]);
+    const handleChatCleared = ({ clearedBy, partnerId } = {}) => {
+      if (
+        !clearedBy ||
+        String(clearedBy) === String(receiverId) ||
+        String(partnerId) === String(receiverId)
+      ) {
+        setMessages([]);
+      }
     };
 
     const handleTyping = ({ senderId: typingUser }) => {
@@ -436,8 +474,58 @@ const Chat = () => {
     setSelectedImage(null);
     setReplyingTo(null);
     setShowEmojiPicker(false);
+    setShowStickerPicker(false);
     setShowAiAssistant(false);
     setShowAiReplies(false);
+  };
+
+  // Send sticker handler (supports mssgs-stickers.com animated URLs & fallback IDs)
+  const handleSendSticker = (sticker) => {
+    if (connectionStatus !== 'accepted' || !socket || !senderId || !receiverId || !sticker) {
+      return;
+    }
+
+    const stickerLabel = sticker.name || sticker.label || 'Sticker';
+    const stickerUrl =
+      sticker.animationUrl ||
+      sticker.posterUrl ||
+      sticker.thumbnailUrl ||
+      `sticker:${sticker.id}`;
+
+    const payload = {
+      senderId,
+      receiverId,
+      message: stickerLabel,
+      messageType: 'sticker',
+      fileUrl: stickerUrl,
+      fileName: sticker.id,
+      replyTo: replyingTo
+        ? {
+            messageId: replyingTo._id,
+            message:
+              replyingTo.message ||
+              (replyingTo.messageType === 'image'
+                ? 'Photo'
+                : replyingTo.messageType === 'sticker'
+                ? 'Sticker'
+                : 'Attachment'),
+            senderName: replyingTo.isSender ? 'You' : receiverHandle,
+          }
+        : null,
+    };
+
+    socket.emit('newMessage', payload);
+    playSentMessageSound();
+
+    updateRecentConversation(receiverId, {
+      lastMessage: `🎨 ${stickerLabel}`,
+      lastMessageTime: new Date().toISOString(),
+      lastMessageType: 'sticker',
+      lastSenderId: senderId,
+    });
+
+    setReplyingTo(null);
+    setShowStickerPicker(false);
   };
 
   const handleKeyDown = (e) => {
@@ -477,13 +565,46 @@ const Chat = () => {
     setDeleteDialogData(null);
   };
 
-  // Clear chat
+  // Delete chat from BOTH sides
   const handleConfirmClearChat = () => {
     if (!socket || !senderId || !receiverId) return;
     socket.emit('clearChat', { senderId, receiverId });
     setMessages([]);
     setShowClearDialog(false);
     setOpenProfileDrawer(false);
+  };
+
+  // Block user handler
+  const handleConfirmBlockUser = async () => {
+    if (!receiverId) return;
+    setIsBlocking(true);
+    try {
+      await blockUser(receiverId);
+      setConnectionStatus('blocked');
+      setInviteData({
+        status: 'blocked',
+        blockedBy: String(senderId),
+        isBlockedByMe: true,
+      });
+      setShowBlockDialog(false);
+      setOpenProfileDrawer(false);
+    } catch (err) {
+      alert(err.message || 'Error blocking user');
+    } finally {
+      setIsBlocking(false);
+    }
+  };
+
+  // Unblock user handler
+  const handleUnblockUser = async () => {
+    if (!receiverId) return;
+    try {
+      await unblockUser(receiverId);
+      setConnectionStatus('none');
+      setInviteData({ status: 'none' });
+    } catch (err) {
+      alert(err.message || 'Error unblocking user');
+    }
   };
 
   // Send Chat Invite action
@@ -565,6 +686,16 @@ const Chat = () => {
     () => messages.filter((msg) => msg.messageType === 'image' && msg.fileUrl && !msg.deletedForEveryone),
     [messages]
   );
+
+  const inputEmojiMode = useMemo(() => {
+    const trimmed = inputMessage.trim();
+    if (!trimmed) return 'none';
+    const emojiRegex = /(\p{Extended_Pictographic}(?:\u200d\p{Extended_Pictographic}|\ufe0f|\u20e3)*)/gu;
+    const hasEmoji = emojiRegex.test(trimmed);
+    if (!hasEmoji) return 'none';
+    const nonEmoji = trimmed.replace(emojiRegex, '').replace(/\s+/g, '');
+    return nonEmoji.length === 0 ? 'only' : 'mixed';
+  }, [inputMessage]);
 
   return (
     <div className="flex h-full min-h-0 w-full overflow-hidden select-none">
@@ -658,7 +789,7 @@ const Chat = () => {
                   </button>
                 </Tooltip>
 
-                <Tooltip title="Clear chat history" arrow>
+                <Tooltip title="Delete chat for both" arrow>
                   <button
                     type="button"
                     onClick={() => setShowClearDialog(true)}
@@ -668,6 +799,18 @@ const Chat = () => {
                   </button>
                 </Tooltip>
               </>
+            )}
+
+            {connectionStatus !== 'blocked' && (
+              <Tooltip title="Block user" arrow>
+                <button
+                  type="button"
+                  onClick={() => setShowBlockDialog(true)}
+                  className="p-2 text-sky-400 hover:bg-amber-500/20 hover:text-amber-300 rounded-xl transition-all hover:scale-105"
+                >
+                  <BlockIcon sx={{ fontSize: 19 }} />
+                </button>
+              </Tooltip>
             )}
 
             {/* Toggle 3rd pane on xl, open drawer on smaller screens */}
@@ -794,6 +937,31 @@ const Chat = () => {
                   Decline
                 </button>
               </div>
+            </div>
+          ) : connectionStatus === 'blocked' ? (
+            /* BLOCKED STATE */
+            <div className="flex flex-col items-center justify-center h-full text-center px-4 max-w-md mx-auto animate-fade-up">
+              <div className="w-16 h-16 bg-amber-500/15 border border-amber-400/30 text-amber-300 rounded-3xl flex items-center justify-center mb-4 shadow-lg animate-float-slow">
+                <BlockIcon sx={{ fontSize: 32 }} />
+              </div>
+              <h3 className="text-lg font-extrabold text-white mb-1.5">
+                {inviteData?.isBlockedByMe ? `You blocked ${receiverHandle}` : 'Conversation Unavailable'}
+              </h3>
+              <p className="text-xs text-white/60 mb-6 leading-relaxed">
+                {inviteData?.isBlockedByMe
+                  ? `You won't receive messages or chat invites from ${receiverHandle} until you unblock them.`
+                  : `You cannot send messages or invites to ${receiverHandle} right now.`}
+              </p>
+              {inviteData?.isBlockedByMe && (
+                <button
+                  type="button"
+                  onClick={handleUnblockUser}
+                  className="py-2.5 px-6 bg-emerald-500/20 hover:bg-emerald-500/35 border border-emerald-400/35 text-emerald-200 rounded-2xl text-xs font-bold shadow-lg transition-all flex items-center space-x-2"
+                >
+                  <CheckCircleOutlineIcon sx={{ fontSize: 16 }} />
+                  <span>Unblock {receiverHandle}</span>
+                </button>
+              )}
             </div>
           ) : connectionStatus === 'none' ? (
             /* NO CONNECTION STATE */
@@ -949,7 +1117,22 @@ const Chat = () => {
                 onSelectEmoji={(emoji) => {
                   setInputMessage((prev) => prev + emoji);
                 }}
+                onSwitchToStickers={() => {
+                  setShowEmojiPicker(false);
+                  setShowStickerPicker(true);
+                }}
                 onClose={() => setShowEmojiPicker(false)}
+              />
+            )}
+
+            {showStickerPicker && (
+              <StickerPicker
+                onSelectSticker={handleSendSticker}
+                onSwitchToEmoji={() => {
+                  setShowStickerPicker(false);
+                  setShowEmojiPicker(true);
+                }}
+                onClose={() => setShowStickerPicker(false)}
               />
             )}
 
@@ -987,6 +1170,7 @@ const Chat = () => {
                   type="button"
                   onClick={() => {
                     setShowEmojiPicker(!showEmojiPicker);
+                    setShowStickerPicker(false);
                     setShowAiAssistant(false);
                     setShowAiReplies(false);
                   }}
@@ -1000,6 +1184,25 @@ const Chat = () => {
                 </button>
               </Tooltip>
 
+              <Tooltip title="Send Sticker" arrow>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setShowStickerPicker(!showStickerPicker);
+                    setShowEmojiPicker(false);
+                    setShowAiAssistant(false);
+                    setShowAiReplies(false);
+                  }}
+                  className={`p-2 rounded-xl transition-all ${
+                    showStickerPicker
+                      ? 'text-pink-300 bg-pink-500/20'
+                      : 'text-rose-400 hover:text-pink-300 hover:bg-white/10'
+                  }`}
+                >
+                  <StyleOutlinedIcon sx={{ fontSize: 21 }} />
+                </button>
+              </Tooltip>
+
               <Tooltip title="Attach photo" arrow>
                 <button
                   type="button"
@@ -1008,6 +1211,7 @@ const Chat = () => {
                     setShowAiAssistant(false);
                     setShowAiReplies(false);
                     setShowEmojiPicker(false);
+                    setShowStickerPicker(false);
                   }}
                   className="p-2 text-rose-400 hover:text-rose-300 hover:bg-white/10 rounded-xl transition-all"
                 >
@@ -1019,7 +1223,13 @@ const Chat = () => {
               <div className="flex-1 flex items-center bg-white/[0.08] hover:bg-white/[0.11] focus-within:bg-white/[0.13] focus-within:ring-2 focus-within:ring-pink-400/30 border border-white/10 rounded-full px-3.5 py-0.5 transition-all duration-200">
                 <input
                   type="text"
-                  className="flex-1 bg-transparent py-2 text-sm text-white placeholder-white/40 border-0 focus:outline-none focus:ring-0"
+                  className={`flex-1 bg-transparent text-white placeholder-white/40 border-0 focus:outline-none focus:ring-0 transition-all ${
+                    inputEmojiMode === 'only'
+                      ? 'py-1 text-[22px] leading-tight'
+                      : inputEmojiMode === 'mixed'
+                      ? 'py-1.5 text-base leading-normal'
+                      : 'py-2 text-sm leading-normal'
+                  }`}
                   placeholder={
                     selectedImage
                       ? 'Add an optional caption...'
@@ -1037,6 +1247,7 @@ const Chat = () => {
                       setShowAiAssistant((prev) => !prev);
                       setShowAiReplies(false);
                       setShowEmojiPicker(false);
+                      setShowStickerPicker(false);
                     }}
                     className={`p-1.5 rounded-full transition-all ${
                       showAiAssistant
@@ -1055,6 +1266,7 @@ const Chat = () => {
                       setShowAiReplies((prev) => !prev);
                       setShowAiAssistant(false);
                       setShowEmojiPicker(false);
+                      setShowStickerPicker(false);
                     }}
                     className={`p-1.5 rounded-full transition-all ${
                       showAiReplies
@@ -1118,6 +1330,10 @@ const Chat = () => {
             isCurrentAuthUser={false}
             sharedImages={sharedImages}
             onImageClick={(url) => setLightboxImage(url)}
+            connectionStatus={connectionStatus}
+            isBlockedByMe={Boolean(inviteData?.isBlockedByMe)}
+            onBlockUser={() => setShowBlockDialog(true)}
+            onUnblockUser={handleUnblockUser}
           />
         </aside>
       )}
@@ -1143,6 +1359,10 @@ const Chat = () => {
           isCurrentAuthUser={false}
           sharedImages={sharedImages}
           onImageClick={(url) => setLightboxImage(url)}
+          connectionStatus={connectionStatus}
+          isBlockedByMe={Boolean(inviteData?.isBlockedByMe)}
+          onBlockUser={() => setShowBlockDialog(true)}
+          onUnblockUser={handleUnblockUser}
         />
       </Drawer>
 
@@ -1184,11 +1404,11 @@ const Chat = () => {
         }}
       >
         <DialogTitle className="font-bold text-white">
-          Clear Conversation History?
+          Delete Chat for Both Sides?
         </DialogTitle>
         <DialogContent>
           <p className="text-sm text-white/70">
-            This will clear messages in this chat with {receiverHandle}. This action cannot be undone.
+            This will permanently delete all messages in this chat for both you and {receiverHandle}. This action cannot be undone.
           </p>
         </DialogContent>
         <DialogActions className="px-4 pb-3">
@@ -1204,7 +1424,50 @@ const Chat = () => {
             color="error"
             sx={{ textTransform: 'none', borderRadius: 2.5, fontWeight: 700 }}
           >
-            Clear Chat
+            Delete for Both
+          </MuiButton>
+        </DialogActions>
+      </Dialog>
+
+      {/* Block User Confirmation Dialog */}
+      <Dialog
+        open={showBlockDialog}
+        onClose={() => setShowBlockDialog(false)}
+        PaperProps={{
+          sx: {
+            borderRadius: 4,
+            p: 1,
+            maxWidth: 420,
+            backgroundColor: 'rgba(17, 20, 38, 0.95)',
+            backdropFilter: 'blur(24px)',
+            color: '#fff',
+            border: '1px solid rgba(255,255,255,0.14)',
+          },
+        }}
+      >
+        <DialogTitle className="font-bold text-white">
+          Block {receiverHandle}?
+        </DialogTitle>
+        <DialogContent>
+          <p className="text-sm text-white/70 leading-relaxed">
+            Blocked users cannot send you messages or chat invites. You can unblock {receiverHandle} anytime from the Requests tab or Discover list.
+          </p>
+        </DialogContent>
+        <DialogActions className="px-4 pb-3">
+          <MuiButton
+            onClick={() => setShowBlockDialog(false)}
+            sx={{ textTransform: 'none', color: 'rgba(255,255,255,0.6)', borderRadius: 2.5 }}
+          >
+            Cancel
+          </MuiButton>
+          <MuiButton
+            onClick={handleConfirmBlockUser}
+            variant="contained"
+            color="warning"
+            disabled={isBlocking}
+            sx={{ textTransform: 'none', borderRadius: 2.5, fontWeight: 700 }}
+          >
+            {isBlocking ? <CircularProgress size={16} sx={{ color: 'white' }} /> : 'Block User'}
           </MuiButton>
         </DialogActions>
       </Dialog>

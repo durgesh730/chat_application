@@ -17,6 +17,9 @@ router.route('/clear')
 router.route('/conversations')
   .get(MessageController.getConversations);
 
+router.route('/stickers')
+  .get(MessageController.getStickers);
+
 router.route('/:id')
   .delete(MessageController.deleteMessage);
 

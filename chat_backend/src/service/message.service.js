@@ -181,7 +181,7 @@ const deleteMessage = async (messageId, userId, deleteForEveryone = false) => {
 };
 
 /**
- * Clear chat between two users for the current user.
+ * Delete entire chat history between two users from BOTH sides.
  */
 const clearChat = async (userId, receiverId) => {
   if (!userId || !receiverId) {
@@ -191,20 +191,14 @@ const clearChat = async (userId, receiverId) => {
   const userObjectId = new mongoose.Types.ObjectId(userId);
   const receiverObjectId = new mongoose.Types.ObjectId(receiverId);
 
-  await Message.updateMany(
-    {
-      $or: [
-        { senderId: userObjectId, receiverId: receiverObjectId },
-        { senderId: receiverObjectId, receiverId: userObjectId },
-      ],
-      deletedBy: { $ne: userObjectId },
-    },
-    {
-      $addToSet: { deletedBy: userObjectId },
-    }
-  );
+  await Message.deleteMany({
+    $or: [
+      { senderId: userObjectId, receiverId: receiverObjectId },
+      { senderId: receiverObjectId, receiverId: userObjectId },
+    ],
+  });
 
-  return { success: true, message: 'Chat cleared successfully' };
+  return { success: true, message: 'Chat deleted for both sides successfully' };
 };
 
 /**

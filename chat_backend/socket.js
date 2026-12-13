@@ -327,16 +327,69 @@ const setupSocketIO = (server) => {
       }
     });
 
-    // Clear chat between two users
+    // Delete chat between two users from BOTH sides
     socket.on('clearChat', async (data) => {
       const { senderId, receiverId } = data;
       if (!senderId || !receiverId) return;
 
       try {
         await MessageServices.clearChat(senderId, receiverId);
-        socket.emit('chatCleared', { clearedBy: senderId });
+        const roomId = generateRoomId(senderId, receiverId);
+        const payload = {
+          clearedBy: String(senderId),
+          partnerId: String(receiverId),
+        };
+        io.to(roomId).emit('chatCleared', payload);
+        io.to(`user_${String(senderId)}`).emit('chatCleared', payload);
+        io.to(`user_${String(receiverId)}`).emit('chatCleared', payload);
       } catch (error) {
         console.error('[Socket] Error clearing chat:', error.message);
+      }
+    });
+
+    // Block a user in real-time
+    socket.on('blockUser', async (data, callback) => {
+      const { userId, targetUserId } = data || {};
+      if (!userId || !targetUserId) return;
+
+      try {
+        const result = await InviteServices.blockUser(userId, targetUserId);
+        io.to(`user_${String(userId)}`).emit('userBlocked', {
+          partnerId: String(targetUserId),
+          blockedBy: String(userId),
+          invite: result.invite,
+        });
+        io.to(`user_${String(targetUserId)}`).emit('userBlocked', {
+          partnerId: String(userId),
+          blockedBy: String(userId),
+          invite: result.invite,
+        });
+        if (callback) callback({ success: true, data: result });
+      } catch (error) {
+        console.error('[Socket] Error blocking user:', error.message);
+        if (callback) callback({ error: error.message });
+      }
+    });
+
+    // Unblock a user in real-time
+    socket.on('unblockUser', async (data, callback) => {
+      const { userId, targetUserId } = data || {};
+      if (!userId || !targetUserId) return;
+
+      try {
+        const result = await InviteServices.unblockUser(userId, targetUserId);
+        io.to(`user_${String(userId)}`).emit('userUnblocked', {
+          partnerId: String(targetUserId),
+          unblockedBy: String(userId),
+        });
+        io.to(`user_${String(targetUserId)}`).emit('userUnblocked', {
+          partnerId: String(userId),
+          unblockedBy: String(userId),
+        });
+        if (callback) callback({ success: true, data: result });
+      } catch (error) {
+        console.error('[Socket] Error unblocking user:', error.message);
+        if (callback) callback({ error: error.message });
       }
     });
 

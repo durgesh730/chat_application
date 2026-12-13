@@ -65,10 +65,52 @@ const getConnections = asyncHandler(async (req, res) => {
   return res.status(200).json({ success: true, count: connections.length, data: connections });
 });
 
+/**
+ * Block a user.
+ */
+const blockUser = asyncHandler(async (req, res) => {
+  const userId = req.user_detail._id;
+  const { targetUserId } = req.body;
+
+  if (!targetUserId) {
+    throw new ErrorResponse('targetUserId is required', 400);
+  }
+
+  const result = await InviteServices.blockUser(userId, targetUserId);
+  return res.status(200).json(result);
+});
+
+/**
+ * Unblock a previously blocked user.
+ */
+const unblockUser = asyncHandler(async (req, res) => {
+  const userId = req.user_detail._id;
+  const { targetUserId } = req.body;
+
+  if (!targetUserId) {
+    throw new ErrorResponse('targetUserId is required', 400);
+  }
+
+  const result = await InviteServices.unblockUser(userId, targetUserId);
+  return res.status(200).json(result);
+});
+
+/**
+ * Get all users blocked by the logged-in user.
+ */
+const getBlockedUsers = asyncHandler(async (req, res) => {
+  const userId = req.user_detail._id;
+  const blocked = await InviteServices.getBlockedUsers(userId);
+  return res.status(200).json({ success: true, count: blocked.length, data: blocked });
+});
+
 module.exports = {
   sendInvite,
   respondInvite,
   getPendingInvites,
   getStatus,
   getConnections,
+  blockUser,
+  unblockUser,
+  getBlockedUsers,
 };

@@ -6,6 +6,47 @@ import ContentCopyIcon from '@mui/icons-material/ContentCopy';
 import DeleteOutlineIcon from '@mui/icons-material/DeleteOutline';
 import { Tooltip } from '@mui/material';
 import { QUICK_REACTIONS } from '../component/custom/EmojiPicker';
+import { getStickerById, StickerGraphic } from '../component/custom/StickerPicker';
+
+const EMOJI_SEGMENT_REGEX = /(\p{Extended_Pictographic}(?:\u200d\p{Extended_Pictographic}|\ufe0f|\u20e3)*)/gu;
+
+const isOnlyEmojis = (text = '') => {
+  const trimmed = text.trim();
+  if (!trimmed) return false;
+  const stripped = trimmed.replace(EMOJI_SEGMENT_REGEX, '').replace(/\s+/g, '');
+  if (stripped.length > 0) return false;
+  const matches = trimmed.match(EMOJI_SEGMENT_REGEX);
+  return Boolean(matches && matches.length > 0 && matches.length <= 8);
+};
+
+const renderMessageText = (text) => {
+  if (!text) return null;
+  if (isOnlyEmojis(text)) {
+    return (
+      <p className="text-[26px] leading-snug tracking-wide whitespace-pre-wrap break-words select-text py-0.5">
+        {text.trim()}
+      </p>
+    );
+  }
+
+  const parts = text.split(EMOJI_SEGMENT_REGEX);
+  return (
+    <p className="text-sm leading-relaxed whitespace-pre-wrap break-words select-text font-normal">
+      {parts.map((part, idx) =>
+        idx % 2 === 1 ? (
+          <span
+            key={idx}
+            className="inline-block text-[18px] leading-none align-[-2px] mx-[1px]"
+          >
+            {part}
+          </span>
+        ) : (
+          part
+        )
+      )}
+    </p>
+  );
+};
 
 const Message = ({
   msg,
@@ -24,6 +65,7 @@ const Message = ({
     message,
     messageType,
     fileUrl,
+    fileName,
     replyTo,
     reactions = [],
     status = 'sent',
@@ -33,6 +75,19 @@ const Message = ({
     name,
     deletedForEveryone,
   } = msg;
+
+  const isRemoteSticker =
+    messageType === 'sticker' &&
+    !deletedForEveryone &&
+    typeof fileUrl === 'string' &&
+    (fileUrl.startsWith('http://') || fileUrl.startsWith('https://'));
+
+  const stickerObj =
+    messageType === 'sticker' && !deletedForEveryone && !isRemoteSticker
+      ? getStickerById(fileName || fileUrl)
+      : null;
+
+  const isStickerMessage = isRemoteSticker || Boolean(stickerObj);
 
   const displayHandle = username ? `@${username.replace(/^@/, '')}` : (name || 'User');
 
@@ -97,7 +152,7 @@ const Message = ({
                 key={emoji}
                 type="button"
                 onClick={() => onReact && onReact(_id, emoji)}
-                className={`text-sm p-1 rounded-full hover:scale-125 transition-transform ${
+                className={`text-base p-1 rounded-full hover:scale-125 transition-transform ${
                   hasUserReacted(emoji) ? 'bg-white/20' : 'hover:bg-white/10'
                 }`}
               >
@@ -116,7 +171,7 @@ const Message = ({
             </button>
           </Tooltip>
 
-          {message && !deletedForEveryone && (
+          {message && messageType !== 'sticker' && !deletedForEveryone && (
             <Tooltip title={copied ? 'Copied!' : 'Copy'} arrow>
               <button
                 type="button"
@@ -139,81 +194,127 @@ const Message = ({
           </Tooltip>
         </div>
 
-        {/* Message Bubble Container */}
-        <div
-          className={`relative px-4 py-2.5 rounded-2xl transition-all duration-150 ${
-            isSender
-              ? 'bg-gradient-to-r from-indigo-500 via-purple-500 to-pink-500 text-white rounded-br-sm shadow-lg shadow-purple-500/25'
-              : 'bg-white/[0.11] backdrop-blur-md text-white/95 border border-white/10 rounded-bl-sm shadow-md shadow-black/15'
-          } ${
-            deletedForEveryone
-              ? 'italic opacity-70 !bg-white/[0.05] !text-white/50 border !border-white/10 !shadow-none'
-              : ''
-          }`}
-        >
-          {/* Quoted Reply Preview */}
-          {replyTo && replyTo.message && (
-            <div
-              className={`mb-2 p-2.5 rounded-xl text-xs border-l-4 ${
-                isSender
-                  ? 'bg-black/20 border-white/80 text-white/90'
-                  : 'bg-black/25 border-pink-400 text-white/85'
-              }`}
-            >
-              <span className="font-bold block truncate">
-                {replyTo.senderName || 'Original Message'}
-              </span>
-              <p className="line-clamp-2 opacity-85">{replyTo.message}</p>
-            </div>
-          )}
+        {/* Message Bubble OR Floating Sticker */}
+        {isStickerMessage ? (
+          <div className={`relative py-1 px-1 flex flex-col ${isSender ? 'items-end' : 'items-start'}`}>
+            {replyTo && replyTo.message && (
+              <div
+                className={`mb-2 p-2.5 rounded-xl text-xs border-l-4 max-w-xs backdrop-blur-md ${
+                  isSender
+                    ? 'bg-white/15 border-white/80 text-white/95'
+                    : 'bg-white/10 border-pink-400 text-white/90'
+                }`}
+              >
+                <span className="font-bold block truncate">
+                  {replyTo.senderName || 'Original Message'}
+                </span>
+                <p className="line-clamp-2 opacity-85">{replyTo.message}</p>
+              </div>
+            )}
 
-          {/* Image Attachment */}
-          {messageType === 'image' && fileUrl && !deletedForEveryone && (
-            <div className="mb-2 overflow-hidden rounded-xl">
-              <img
-                src={fileUrl}
-                alt="Shared attachment"
-                className="max-h-64 sm:max-h-80 w-full object-cover rounded-xl cursor-pointer hover:opacity-95 hover:scale-[1.01] transition-all duration-200"
-                onClick={() => onImageClick && onImageClick(fileUrl)}
-                loading="lazy"
-              />
+            <div className="relative animate-pop-in">
+              {isRemoteSticker ? (
+                <img
+                  src={fileUrl}
+                  alt={message || 'Sticker'}
+                  className="w-36 h-36 sm:w-40 sm:h-40 object-contain drop-shadow-[0_8px_18px_rgba(0,0,0,0.45)] select-none"
+                  loading="lazy"
+                />
+              ) : (
+                <StickerGraphic sticker={stickerObj} size="lg" />
+              )}
+              <div
+                className={`mt-0.5 inline-flex items-center space-x-1 px-2 py-0.5 rounded-full bg-black/45 backdrop-blur-md text-[10px] border border-white/10 ${
+                  isSender ? 'text-white/85 float-right' : 'text-white/70 float-left'
+                }`}
+              >
+                <span>{time}</span>
+                {isSender && (
+                  <span className="flex items-center ml-0.5">
+                    {status === 'read' ? (
+                      <DoneAllIcon sx={{ fontSize: 13 }} className="text-sky-300 font-bold" />
+                    ) : status === 'delivered' ? (
+                      <DoneAllIcon sx={{ fontSize: 13 }} className="text-white/80" />
+                    ) : (
+                      <DoneIcon sx={{ fontSize: 12 }} className="text-white/80" />
+                    )}
+                  </span>
+                )}
+              </div>
             </div>
-          )}
-
-          {/* Message Text */}
-          {deletedForEveryone ? (
-            <div className="flex items-center space-x-1.5 text-xs sm:text-sm py-0.5">
-              <span>🚫 This message was deleted</span>
-            </div>
-          ) : (
-            message && (
-              <p className="text-sm leading-relaxed whitespace-pre-wrap break-words select-text font-normal">
-                {message}
-              </p>
-            )
-          )}
-
-          {/* Timestamp and Status Checkmarks */}
+          </div>
+        ) : (
           <div
-            className={`flex items-center justify-end space-x-1 mt-1 text-[10px] sm:text-[11px] ${
-              isSender ? 'text-white/75' : 'text-white/45'
+            className={`relative px-4 py-2.5 rounded-2xl transition-all duration-150 ${
+              isSender
+                ? 'bg-gradient-to-r from-indigo-500 via-purple-500 to-pink-500 text-white rounded-br-sm shadow-lg shadow-purple-500/25'
+                : 'bg-white/[0.11] backdrop-blur-md text-white/95 border border-white/10 rounded-bl-sm shadow-md shadow-black/15'
+            } ${
+              deletedForEveryone
+                ? 'italic opacity-70 !bg-white/[0.05] !text-white/50 border !border-white/10 !shadow-none'
+                : ''
             }`}
           >
-            <span>{time}</span>
-
-            {isSender && !deletedForEveryone && (
-              <span className="flex items-center ml-0.5">
-                {status === 'read' ? (
-                  <DoneAllIcon sx={{ fontSize: 14 }} className="text-sky-300 font-bold" />
-                ) : status === 'delivered' ? (
-                  <DoneAllIcon sx={{ fontSize: 14 }} className="text-white/75" />
-                ) : (
-                  <DoneIcon sx={{ fontSize: 13 }} className="text-white/75" />
-                )}
-              </span>
+            {/* Quoted Reply Preview */}
+            {replyTo && replyTo.message && (
+              <div
+                className={`mb-2 p-2.5 rounded-xl text-xs border-l-4 ${
+                  isSender
+                    ? 'bg-black/20 border-white/80 text-white/90'
+                    : 'bg-black/25 border-pink-400 text-white/85'
+                }`}
+              >
+                <span className="font-bold block truncate">
+                  {replyTo.senderName || 'Original Message'}
+                </span>
+                <p className="line-clamp-2 opacity-85">{replyTo.message}</p>
+              </div>
             )}
+
+            {/* Image Attachment */}
+            {messageType === 'image' && fileUrl && !deletedForEveryone && (
+              <div className="mb-2 overflow-hidden rounded-xl">
+                <img
+                  src={fileUrl}
+                  alt="Shared attachment"
+                  className="max-h-64 sm:max-h-80 w-full object-cover rounded-xl cursor-pointer hover:opacity-95 hover:scale-[1.01] transition-all duration-200"
+                  onClick={() => onImageClick && onImageClick(fileUrl)}
+                  loading="lazy"
+                />
+              </div>
+            )}
+
+            {/* Message Text */}
+            {deletedForEveryone ? (
+              <div className="flex items-center space-x-1.5 text-xs sm:text-sm py-0.5">
+                <span>🚫 This message was deleted</span>
+              </div>
+            ) : (
+              renderMessageText(message)
+            )}
+
+            {/* Timestamp and Status Checkmarks */}
+            <div
+              className={`flex items-center justify-end space-x-1 mt-1 text-[10px] sm:text-[11px] ${
+                isSender ? 'text-white/75' : 'text-white/45'
+              }`}
+            >
+              <span>{time}</span>
+
+              {isSender && !deletedForEveryone && (
+                <span className="flex items-center ml-0.5">
+                  {status === 'read' ? (
+                    <DoneAllIcon sx={{ fontSize: 14 }} className="text-sky-300 font-bold" />
+                  ) : status === 'delivered' ? (
+                    <DoneAllIcon sx={{ fontSize: 14 }} className="text-white/75" />
+                  ) : (
+                    <DoneIcon sx={{ fontSize: 13 }} className="text-white/75" />
+                  )}
+                </span>
+              )}
+            </div>
           </div>
-        </div>
+        )}
 
         {/* Reaction Badges */}
         {Object.keys(reactionCounts).length > 0 && (
@@ -227,13 +328,13 @@ const Message = ({
                 key={emoji}
                 type="button"
                 onClick={() => onReact && onReact(_id, emoji)}
-                className={`inline-flex items-center px-2 py-0.5 rounded-full text-xs shadow-sm border backdrop-blur-md transition-all hover:scale-110 ${
+                className={`inline-flex items-center px-2 py-0.5 rounded-full text-sm shadow-sm border backdrop-blur-md transition-all hover:scale-110 ${
                   hasUserReacted(emoji)
                     ? 'bg-purple-500/30 border-pink-400/50 text-white font-semibold'
                     : 'bg-slate-900/70 border-white/15 text-white/90'
                 }`}
               >
-                <span>{emoji}</span>
+                <span className="leading-none">{emoji}</span>
                 {count > 1 && <span className="ml-1 text-[10px] font-bold">{count}</span>}
               </button>
             ))}

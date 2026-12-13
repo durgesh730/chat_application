@@ -17,4 +17,13 @@ router.route('/connections')
 router.route('/status/:targetUserId')
   .get(InviteController.getStatus);
 
+router.route('/block')
+  .post(InviteController.blockUser);
+
+router.route('/unblock')
+  .post(InviteController.unblockUser);
+
+router.route('/blocked')
+  .get(InviteController.getBlockedUsers);
+
 module.exports = router;

@@ -9,6 +9,8 @@ import ContentCopyIcon from '@mui/icons-material/ContentCopy';
 import CheckIcon from '@mui/icons-material/Check';
 import ExpandMoreIcon from '@mui/icons-material/ExpandMore';
 import PhotoLibraryOutlinedIcon from '@mui/icons-material/PhotoLibraryOutlined';
+import BlockIcon from '@mui/icons-material/Block';
+import CheckCircleOutlineIcon from '@mui/icons-material/CheckCircleOutline';
 import { useSocket } from '../../../context/SocketContext';
 
 const ProfileUI = ({
@@ -17,6 +19,10 @@ const ProfileUI = ({
   isCurrentAuthUser = false,
   sharedImages = [],
   onImageClick,
+  connectionStatus,
+  isBlockedByMe = false,
+  onBlockUser,
+  onUnblockUser,
 }) => {
   const { isUserOnline } = useSocket();
   const [copiedField, setCopiedField] = useState(null);
@@ -265,17 +271,43 @@ const ProfileUI = ({
         )}
       </div>
 
-      {/* Clear Conversation Footer */}
-      {!isCurrentAuthUser && onClearChat && (
-        <div className="shrink-0 p-4 border-t border-white/10">
-          <button
-            type="button"
-            onClick={onClearChat}
-            className="w-full flex items-center justify-center space-x-2 py-2.5 px-4 text-xs font-semibold text-rose-300 hover:text-white bg-rose-500/15 hover:bg-rose-500/30 border border-rose-400/20 rounded-xl transition-all"
-          >
-            <DeleteOutlineIcon sx={{ fontSize: 17 }} />
-            <span>Clear Conversation History</span>
-          </button>
+      {/* Block / Unblock & Delete Chat for Both Footer */}
+      {!isCurrentAuthUser && (onClearChat || onBlockUser || onUnblockUser) && (
+        <div className="shrink-0 p-4 border-t border-white/10 space-y-2">
+          {connectionStatus === 'blocked' ? (
+            isBlockedByMe && onUnblockUser ? (
+              <button
+                type="button"
+                onClick={onUnblockUser}
+                className="w-full flex items-center justify-center space-x-2 py-2.5 px-4 text-xs font-semibold text-emerald-300 hover:text-white bg-emerald-500/15 hover:bg-emerald-500/30 border border-emerald-400/25 rounded-xl transition-all"
+              >
+                <CheckCircleOutlineIcon sx={{ fontSize: 17 }} />
+                <span>Unblock User</span>
+              </button>
+            ) : null
+          ) : (
+            onBlockUser && (
+              <button
+                type="button"
+                onClick={onBlockUser}
+                className="w-full flex items-center justify-center space-x-2 py-2.5 px-4 text-xs font-semibold text-amber-300 hover:text-white bg-amber-500/15 hover:bg-amber-500/30 border border-amber-400/25 rounded-xl transition-all"
+              >
+                <BlockIcon sx={{ fontSize: 16 }} />
+                <span>Block User</span>
+              </button>
+            )
+          )}
+
+          {onClearChat && (
+            <button
+              type="button"
+              onClick={onClearChat}
+              className="w-full flex items-center justify-center space-x-2 py-2.5 px-4 text-xs font-semibold text-rose-300 hover:text-white bg-rose-500/15 hover:bg-rose-500/30 border border-rose-400/20 rounded-xl transition-all"
+            >
+              <DeleteOutlineIcon sx={{ fontSize: 17 }} />
+              <span>Delete Chat for Both</span>
+            </button>
+          )}
         </div>
       )}
     </div>

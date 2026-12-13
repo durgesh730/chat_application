@@ -93,12 +93,15 @@ const respondInvite = async (inviteId, userId, action) => {
 
   if (action === 'accept') {
     invite.status = 'accepted';
+    invite.blockedBy = null;
     await invite.save();
   } else if (action === 'reject') {
     invite.status = 'rejected';
+    invite.blockedBy = null;
     await invite.save();
   } else if (action === 'block') {
     invite.status = 'blocked';
+    invite.blockedBy = new mongoose.Types.ObjectId(userId);
     await invite.save();
   }
 
@@ -152,7 +155,13 @@ const checkConnectionStatus = async (userId, targetUserId) => {
   }
 
   if (invite.status === 'blocked') {
-    return { status: 'blocked', inviteId: invite._id };
+    const blockedById = invite.blockedBy ? String(invite.blockedBy) : String(invite.receiverId);
+    return {
+      status: 'blocked',
+      inviteId: invite._id,
+      blockedBy: blockedById,
+      isBlockedByMe: blockedById === String(userId),
+    };
   }
 
   if (invite.status === 'pending') {
@@ -217,6 +226,120 @@ const getConnectedUsers = async (userId) => {
   return connectedUsers;
 };
 
+/**
+ * Block a user (whether connected, pending, or never connected).
+ */
+const blockUser = async (userId, targetUserId) => {
+  if (!userId || !targetUserId) {
+    throw new ErrorResponse('User IDs are required', 400);
+  }
+  if (String(userId) === String(targetUserId)) {
+    throw new ErrorResponse('You cannot block yourself', 400);
+  }
+
+  const userObjectId = new mongoose.Types.ObjectId(userId);
+  const targetObjectId = new mongoose.Types.ObjectId(targetUserId);
+
+  const targetExists = await Auth.findById(targetObjectId).select('_id').lean();
+  if (!targetExists) {
+    throw new ErrorResponse('User not found', 404);
+  }
+
+  let invite = await Invite.findOne({
+    $or: [
+      { senderId: userObjectId, receiverId: targetObjectId },
+      { senderId: targetObjectId, receiverId: userObjectId },
+    ],
+  });
+
+  if (invite) {
+    invite.status = 'blocked';
+    invite.blockedBy = userObjectId;
+    await invite.save();
+  } else {
+    invite = await Invite.create({
+      senderId: userObjectId,
+      receiverId: targetObjectId,
+      status: 'blocked',
+      blockedBy: userObjectId,
+      message: 'User blocked',
+    });
+  }
+
+  await invite.populate('senderId', 'username uniqueId profile_image isOnline lastSeen');
+  await invite.populate('receiverId', 'username uniqueId profile_image isOnline lastSeen');
+
+  return {
+    success: true,
+    status: 'blocked',
+    blockedBy: String(userId),
+    invite,
+  };
+};
+
+/**
+ * Unblock a previously blocked user. Only the user who blocked can unblock.
+ */
+const unblockUser = async (userId, targetUserId) => {
+  if (!userId || !targetUserId) {
+    throw new ErrorResponse('User IDs are required', 400);
+  }
+
+  const userObjectId = new mongoose.Types.ObjectId(userId);
+  const targetObjectId = new mongoose.Types.ObjectId(targetUserId);
+
+  const invite = await Invite.findOne({
+    $or: [
+      { senderId: userObjectId, receiverId: targetObjectId },
+      { senderId: targetObjectId, receiverId: userObjectId },
+    ],
+    status: 'blocked',
+  });
+
+  if (!invite) {
+    throw new ErrorResponse('User is not blocked', 404);
+  }
+
+  const blockerId = invite.blockedBy ? String(invite.blockedBy) : String(invite.receiverId);
+  if (blockerId !== String(userId)) {
+    throw new ErrorResponse('Only the user who initiated the block can unblock', 403);
+  }
+
+  await Invite.deleteOne({ _id: invite._id });
+
+  return {
+    success: true,
+    status: 'none',
+    unblockedUserId: String(targetUserId),
+  };
+};
+
+/**
+ * Get all users blocked by the current user.
+ */
+const getBlockedUsers = async (userId) => {
+  const userObjectId = new mongoose.Types.ObjectId(userId);
+
+  const invites = await Invite.find({
+    status: 'blocked',
+    $or: [
+      { blockedBy: userObjectId },
+      { blockedBy: null, receiverId: userObjectId },
+    ],
+  })
+    .sort({ updatedAt: -1 })
+    .populate('senderId', 'username uniqueId profile_image isOnline lastSeen')
+    .populate('receiverId', 'username uniqueId profile_image isOnline lastSeen')
+    .lean();
+
+  return invites
+    .map((inv) => {
+      const isSender = String(inv.senderId?._id) === String(userId);
+      return isSender ? inv.receiverId : inv.senderId;
+    })
+    .filter(Boolean);
+};
+
 module.exports = {
   sendInvite,
   respondInvite,
@@ -224,4 +347,7 @@ module.exports = {
   checkConnectionStatus,
   isChatAllowed,
   getConnectedUsers,
+  blockUser,
+  unblockUser,
+  getBlockedUsers,
 };
