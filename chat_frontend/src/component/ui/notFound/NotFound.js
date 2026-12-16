@@ -29,7 +29,7 @@ const NotFound = () => {
           className="mt-7 inline-flex items-center gap-2 rounded-2xl bg-gradient-to-r from-indigo-500 via-purple-500 to-pink-500 px-6 py-3 text-sm font-bold text-white shadow-lg shadow-purple-500/30 hover:shadow-xl hover:-translate-y-0.5 transition-all"
         >
           <ArrowBackRoundedIcon sx={{ fontSize: 18 }} />
-          <span>Back to NanoChat</span>
+          <span>Back to VibeLink</span>
         </Link>
       </div>
     </div>

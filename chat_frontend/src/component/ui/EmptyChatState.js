@@ -61,7 +61,7 @@ const EmptyChatState = () => {
         </div>
 
         <h2 className="text-2xl sm:text-3xl font-extrabold tracking-tight text-white mb-2">
-          Welcome to NanoChat, {user?.name || 'Friend'}!
+          Welcome to VibeLink, {user?.name || 'Friend'}!
         </h2>
         <p className="text-sm text-white/60 mb-8 leading-relaxed max-w-md mx-auto">
           Select a conversation from the sidebar, review pending requests, or discover users to send a chat invite.

@@ -21,7 +21,7 @@ const ProtectedRoute = ({ children }) => {
             <span className="absolute -bottom-1 -right-1 h-4 w-4 rounded-full bg-emerald-400 border-2 border-slate-900 animate-ping" />
             <span className="absolute -bottom-1 -right-1 h-4 w-4 rounded-full bg-emerald-400 border-2 border-slate-900" />
           </div>
-          <p className="text-sm font-bold text-white tracking-tight">NanoChat</p>
+          <p className="text-sm font-bold text-white tracking-tight">VibeLink</p>
           <p className="text-xs font-medium text-white/50 mt-1">Connecting your workspace...</p>
         </div>
       </div>

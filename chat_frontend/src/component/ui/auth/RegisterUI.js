@@ -15,7 +15,7 @@ const RegisterUI = ({ handleRegister, user, updateState, isLoading }) => {
       title="Create account"
       subtitle="Claim your unique handle and start chatting securely."
       showcaseBadge="Your Private Space"
-      showcaseHeading="Join NanoChat in seconds."
+      showcaseHeading="Join VibeLink in seconds."
       showcaseSubtext="Get your own unique ID, accept only the chat invites you want, and enjoy smart AI writing assistance."
       footer={
         <p>

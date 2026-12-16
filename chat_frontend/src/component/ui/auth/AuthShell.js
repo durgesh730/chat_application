@@ -133,7 +133,7 @@ const AuthShell = ({
             {showcaseBadge}
           </span>
         </div>
-        <span className="text-xs font-mono text-white/45">NanoChat • Live</span>
+        <span className="text-xs font-mono text-white/45">VibeLink • Live</span>
       </div>
 
       {/* Center Floating Glass Messenger Preview (matches reference aesthetic) */}
@@ -245,7 +245,7 @@ const AuthShell = ({
           </div>
           <div>
             <span className="text-lg font-extrabold tracking-tight text-white block leading-none">
-              NanoChat
+              VibeLink
             </span>
             <span className="text-[11px] font-medium text-white/50">
               Dark Glass Messenger
