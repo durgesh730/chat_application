@@ -1,7 +1,7 @@
 import React from 'react';
 import { Link } from 'react-router-dom';
 import ArrowBackRoundedIcon from '@mui/icons-material/ArrowBackRounded';
-import ChatBubbleOutlineIcon from '@mui/icons-material/ChatBubbleOutline';
+import vibeLinkLogo from '../../../logo.svg';
 
 const NotFound = () => {
   return (
@@ -10,9 +10,11 @@ const NotFound = () => {
       <div className="pointer-events-none absolute -bottom-24 -left-24 h-80 w-80 rounded-full bg-rose-500/25 blur-3xl animate-blob-drift [animation-delay:3s]" />
 
       <div className="relative z-10 max-w-md rounded-3xl border border-white/15 bg-slate-950/55 p-8 backdrop-blur-2xl shadow-2xl animate-fade-up">
-        <div className="mx-auto mb-6 flex h-20 w-20 items-center justify-center rounded-3xl bg-gradient-to-tr from-blue-500 via-purple-500 to-rose-500 text-white shadow-xl shadow-purple-500/35 animate-float-slow">
-          <ChatBubbleOutlineIcon sx={{ fontSize: 38 }} />
-        </div>
+        <img
+          src={vibeLinkLogo}
+          alt="VibeLink"
+          className="mx-auto mb-6 h-20 w-20 rounded-2xl shadow-xl shadow-purple-500/35 animate-float-slow"
+        />
 
         <span className="inline-block rounded-full bg-white/10 border border-white/15 px-3.5 py-1 text-xs font-bold tracking-wider text-pink-300 uppercase mb-3">
           404 • Page Not Found

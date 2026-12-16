@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import ChatBubbleOutlineIcon from '@mui/icons-material/ChatBubbleOutline';
+import vibeLinkLogo from '../../../logo.svg';
 import AutoAwesomeIcon from '@mui/icons-material/AutoAwesome';
 import LockOutlinedIcon from '@mui/icons-material/LockOutlined';
 import BoltOutlinedIcon from '@mui/icons-material/BoltOutlined';
@@ -240,9 +240,11 @@ const AuthShell = ({
       <div className="relative z-10 mx-auto w-full max-w-md animate-fade-up">
         {/* Brand Header */}
         <div className="mb-7 flex items-center gap-3">
-          <div className="flex h-11 w-11 items-center justify-center rounded-2xl bg-gradient-to-tr from-blue-500 via-purple-500 to-rose-500 text-white shadow-lg shadow-purple-500/30">
-            <ChatBubbleOutlineIcon sx={{ fontSize: 22 }} />
-          </div>
+          <img
+            src={vibeLinkLogo}
+            alt="VibeLink"
+            className="h-11 w-11 rounded-2xl shadow-lg shadow-purple-500/30"
+          />
           <div>
             <span className="text-lg font-extrabold tracking-tight text-white block leading-none">
               VibeLink

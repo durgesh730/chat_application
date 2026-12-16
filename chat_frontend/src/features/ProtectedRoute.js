@@ -1,6 +1,6 @@
 import React from 'react';
 import { Navigate } from 'react-router-dom';
-import ChatBubbleOutlineIcon from '@mui/icons-material/ChatBubbleOutline';
+import vibeLinkLogo from '../logo.svg';
 import { useAuth } from '../context/AuthContext';
 import SideDrawer from '../component/ui/SideBarUI/SideBarUI';
 import EmptyChatState from '../component/ui/EmptyChatState';
@@ -15,11 +15,11 @@ const ProtectedRoute = ({ children }) => {
         <div className="pointer-events-none absolute h-80 w-80 rounded-full bg-purple-500/30 blur-3xl animate-pulse" />
         <div className="relative flex flex-col items-center animate-fade-up">
           <div className="relative mb-5">
-            <div className="h-16 w-16 rounded-3xl bg-gradient-to-tr from-blue-500 via-purple-500 to-rose-500 text-white flex items-center justify-center shadow-2xl shadow-purple-500/40 animate-float-slow">
-              <ChatBubbleOutlineIcon sx={{ fontSize: 30 }} />
-            </div>
-            <span className="absolute -bottom-1 -right-1 h-4 w-4 rounded-full bg-emerald-400 border-2 border-slate-900 animate-ping" />
-            <span className="absolute -bottom-1 -right-1 h-4 w-4 rounded-full bg-emerald-400 border-2 border-slate-900" />
+            <img
+              src={vibeLinkLogo}
+              alt="VibeLink"
+              className="h-16 w-16 rounded-2xl shadow-2xl shadow-purple-500/40 animate-float-slow"
+            />
           </div>
           <p className="text-sm font-bold text-white tracking-tight">VibeLink</p>
           <p className="text-xs font-medium text-white/50 mt-1">Connecting your workspace...</p>
